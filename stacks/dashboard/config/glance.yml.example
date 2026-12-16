@@ -1,19 +1,25 @@
+theme:
+  background-color: 225 14 10
+  contrast-multiplier: 1.15
+  primary-color: 158 64 52
+  positive-color: 142 70 45
+  negative-color: 350 80 60
+
 pages:
   - name: Zeno Command Center
+    hide-desktop-navigation: true
     columns:
-      - size: small
-        widgets:
-          - type: clock
-            hour-format: 12h
-          - type: weather
-            location: Cotabato City, Philippines
-            units: metric
-            hour-format: 12h
-          - type: calendar
-            first-day-of-week: monday
-
       - size: full
         widgets:
+          - type: split-column
+            widgets:
+              - type: clock
+                hour-format: 12h
+              - type: weather
+                location: Cotabato City, Philippines
+                units: metric
+                hour-format: 12h
+
           - type: monitor
             cache: 1m
             title: ZenoCore Live Services
@@ -27,3 +33,12 @@ pages:
                 url: http://192.168.x.51:3001
               - title: n8n Automation
                 url: http://192.168.x.51:5678
+
+          - type: split-column
+            widgets:
+              - type: to-do
+                title: Daily Non-Negotiables
+              - type: hacker-news
+                title: Live Tech Feed
+                limit: 5
+                collapse-after: 5
