@@ -1,9 +1,19 @@
+server:
+  assets-path: /app/assets            # mount ./assets -> /app/assets in docker-compose
+
+# Kiosk tablet never hides the tab, so force a reload every 5 min (harmless if Glance already refreshes)
+document:
+  head: |
+    <meta http-equiv="refresh" content="300">
+
 theme:
   background-color: 225 14 10
   contrast-multiplier: 1.15
   primary-color: 158 64 52
   positive-color: 142 70 45
   negative-color: 350 80 60
+  disable-picker: true                # no theme picker on a no-touch display
+  custom-css-file: /assets/tablet.css # lives in ./assets/tablet.css
 
 pages:
   - name: Zeno Command Center
@@ -11,18 +21,25 @@ pages:
     columns:
       - size: full
         widgets:
+
+          # Row 1: time + weather
           - type: split-column
             widgets:
               - type: clock
                 hour-format: 12h
+                css-class: zc-clock
               - type: weather
                 location: Cotabato City, Philippines
                 units: metric
                 hour-format: 12h
+                css-class: zc-weather
 
+          # Row 2: service health, compact style = far less height than the default list
           - type: monitor
-            cache: 1m
             title: ZenoCore Live Services
+            style: compact
+            cache: 1m
+            css-class: zc-services
             sites:
               - title: Proxmox (zenocore)
                 url: https://192.168.x.50:8006
@@ -34,11 +51,41 @@ pages:
               - title: n8n Automation
                 url: http://192.168.x.51:5678
 
+          # Row 3: checklist + latest 3 Memos notes
           - type: split-column
             widgets:
               - type: to-do
+                id: daily-non-negotiables   # stored in the tablet's browser storage
                 title: Daily Non-Negotiables
-              - type: hacker-news
-                title: Live Tech Feed
-                limit: 5
-                collapse-after: 5
+                css-class: zc-todo
+
+              - type: custom-api
+                title: Latest from Memos
+                title-url: http://192.168.x.51:5230
+                cache: 5m
+                css-class: zc-memos
+                # Newer Memos 26.x builds may serve /api/memos instead of /api/v1/memos.
+                # Test with curl first (see notes) and adjust if you get a 404.
+                url: http://192.168.x.51:5230/api/v1/memos
+                headers:
+                  Authorization: "Bearer ${MEMOS_TOKEN}"   # set MEMOS_TOKEN in .env, no secret in this file
+                  Accept: application/json
+                parameters:
+                  pageSize: "3"
+                  orderBy: "pinned desc, create_time desc" # pinned notes float to the top; delete this line if your Memos rejects it
+                template: |
+                  <ul class="list list-gap-10">
+                    {{ range .JSON.Array "memos" }}
+                      <li class="memo-snippet color-highlight">
+                        {{ if .Exists "snippet" }}{{ .String "snippet" }}{{ else }}{{ .String "content" }}{{ end }}
+                      </li>
+                    {{ else }}
+                      <li class="color-subdue">No notes yet</li>
+                    {{ end }}
+                  </ul>
+
+          # Optional: Hacker News fits only if your viewport is tall enough. Expect scrolling on 8".
+          # - type: hacker-news
+          #   title: Live Tech Feed
+          #   limit: 3
+          #   collapse-after: 3

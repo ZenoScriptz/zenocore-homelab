@@ -1,0 +1,33 @@
+/* tablet.css: Zeno Command Center, 8" landscape kiosk */
+
+/* Density dial (Firefox 126+). 1 = stock, lower = more fits on screen. Try 0.85 to 0.95. */
+body {
+  zoom: 0.9;
+}
+
+/* Kiosk hygiene: no scrollbar, no rubber-banding */
+html {
+  scrollbar-width: none;
+  overscroll-behavior: none;
+}
+
+/* Tighter gap between widgets (variable name taken from Glance's stylesheet; best effort) */
+:root {
+  --widget-gap: 12px;
+}
+
+/* Clock digits keep a fixed width so the time doesn't jitter every minute */
+.zc-clock {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Memos: each note is capped at 2 lines, with a thin accent rule */
+.zc-memos .memo-snippet {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  padding-left: 10px;
+  border-left: 2px solid var(--color-primary, currentColor);
+}
