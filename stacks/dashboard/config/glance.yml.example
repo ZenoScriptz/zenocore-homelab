@@ -66,7 +66,7 @@ pages:
                 css-class: zc-memos
                 # Newer Memos 26.x builds may serve /api/memos instead of /api/v1/memos.
                 # Test with curl first (see notes) and adjust if you get a 404.
-                url: http://192.168.x.51:5230/api/v1/memos
+                url: http://192.168.x.51:5230/api/memos
                 headers:
                   Authorization: "Bearer ${MEMOS_TOKEN}"   # set MEMOS_TOKEN in .env, no secret in this file
                   Accept: application/json
