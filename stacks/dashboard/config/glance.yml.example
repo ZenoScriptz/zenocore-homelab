@@ -1,0 +1,29 @@
+pages:
+  - name: Zeno Command Center
+    columns:
+      - size: small
+        widgets:
+          - type: clock
+            hour-format: 12h
+          - type: weather
+            location: Cotabato City, Philippines
+            units: metric
+            hour-format: 12h
+          - type: calendar
+            first-day-of-week: monday
+
+      - size: full
+        widgets:
+          - type: monitor
+            cache: 1m
+            title: ZenoCore Live Services
+            sites:
+              - title: Proxmox (zenocore)
+                url: https://192.168.x.50:8006
+                allow-insecure: true
+              - title: Memos (Second Brain)
+                url: http://192.168.x.51:5230
+              - title: Uptime Kuma
+                url: http://192.168.x.51:3001
+              - title: n8n Automation
+                url: http://192.168.x.51:5678
