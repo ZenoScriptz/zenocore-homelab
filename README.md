@@ -82,5 +82,7 @@
 - [x] **Phase 0:** Bare-metal Proxmox VE, dual-drive storage, AP networking & Wake-on-LAN.
 - [x] **Phase 1:** Ubuntu `24.04` LXC (`docker-core`), Docker Compose GitOps (`Uptime Kuma` + `n8n`), Tailscale `/32` VPN & `btop` telemetry.
 - [x] **Phase 2:** 24/7 brownout protection, Second Brain (`Memos`), 8" Kiosk Dashboard (`Glance` + custom CSS + Memos API), and Discord webhook alerts.
-- [ ] **Phase 3 (Automation & AI):** `n8n` workflows (Instant Idea Capture & API automations) + trusted HTTPS (`Tailscale Serve` / Reverse Proxy).
+- [ ] **Phase 3 (Automation, AI & HTTPS):**
+  - [x] AI-assisted Quick Capture (`iOS Shortcut ➔ n8n ➔ Gemini Flash Lite ➔ Memos + Discord`, exported in `workflows/`).
+  - [ ] Trusted HTTPS (`Tailscale Serve` / Reverse Proxy) & scheduled Proxmox backups to `storage-1tb`.
 - [ ] **Phase 4 (Smart Room & Voice):** Future hands-free room voice assistant ("Eri") & scheduled Proxmox backups to `storage-1tb`.
