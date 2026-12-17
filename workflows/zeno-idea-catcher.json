@@ -1,0 +1,151 @@
+{
+  "name": "Zeno Idea Catcher",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "idea",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.3,
+      "position": [
+        0,
+        0
+      ],
+      "id": "2c8828b9-4957-4b18-9d81-50df08711334",
+      "name": "Webhook",
+      "webhookId": "e3a65b02-4c15-406d-8ddf-c047c8bde89c"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://192.168.x.51:5230/api/memos",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"content\": {{ JSON.stringify($json.content.parts[0].text) }},\n  \"visibility\": \"PRIVATE\"\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        576,
+        0
+      ],
+      "id": "318f74c3-5fb8-4677-83ca-0b5aeb9d72cf",
+      "name": "HTTP Request",
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "7iAfOiwejphC2Jgv",
+          "name": "Bearer Auth account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "authentication": "webhook",
+        "content": "=💡 **Smart Memo Saved:**\n{{ $('Message a model').item.json.content.parts[0].text }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.discord",
+      "typeVersion": 2,
+      "position": [
+        800,
+        0
+      ],
+      "id": "fd463108-aeba-4a26-9ab1-7612b6ac0e45",
+      "name": "Discord",
+      "webhookId": "c0ece264-d6fa-4b24-98ef-0ef9aefe319b",
+      "credentials": {
+        "discordWebhookApi": {
+          "id": "fmtxnPaOZoH1KJqn",
+          "name": "Discord Webhook account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "models/gemini-3.5-flash-lite",
+          "mode": "list",
+          "cachedResultName": "Gemini 3.5 Flash Lite"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "=Clean up the grammar of this quick note slightly without changing its meaning, append ONE best matching tag from [#ojt, #fitness, #idea, #homelab, #todo] if no tag is present, and add a short \"Next:\" 1-line action tip below it. Keep the entire output under 3 lines.\n\nNote: {{ $('Webhook').item.json.body.idea }}"
+            }
+          ]
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        224,
+        0
+      ],
+      "id": "00fa40b4-14de-4b31-8aa3-9235a28b2a1f",
+      "name": "Message a model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "PzxZ2dZBR9ljLOKm",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Message a model",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "Discord",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Message a model": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "89233417-91b2-4d5e-a9d8-55044e4a72c2",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "17e2311acf3569b69e6eb115f8df59b0c6571db8d7544e051ac33bdb045df79f"
+  },
+  "nodeGroups": [],
+  "id": "OoOzQDCnlfr29inZ",
+  "tags": []
+}

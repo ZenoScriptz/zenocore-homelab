@@ -3,7 +3,7 @@
 **Maintainer:** Zeno  
 **Node Hostname:** `zenocore.home.arpa`  
 **Hypervisor:** Proxmox VE `9.x` (Debian Linux base)  
-**Current Milestone:** Phase 2 Complete — 24/7 Brownout Guard, Second Brain (`Memos`), Kiosk Dashboard (`Glance`) & Discord Alerts  
+**Current Milestone:** Phase 3 (In Progress) — AI-Assisted Capture Pipeline (`n8n` + Gemini + Memos + Discord)
 
 ---
 
