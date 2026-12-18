@@ -363,8 +363,20 @@ async function loadWeather() {
 }
 
 // ================= GITHUB HEATMAP =================
-async function loadGitHub() {
+async function loadGitHub(force = false) {
   const colors = ['#1E293B', '#064E3B', '#047857', '#10B981', '#34D399'];
+  const draw = (days, total) => {
+    document.getElementById('gh-grid').innerHTML = days
+      .map(d => `<div class="gh-cell" style="background:${colors[d.level] || colors[0]}" title="${d.date}: ${d.count}"></div>`)
+      .join('');
+    document.getElementById('gh-total').textContent = total.toLocaleString();
+  };
+
+  let cached = null;
+  try { cached = JSON.parse(localStorage.getItem('zeno_gh_cache')); } catch {}
+  if (cached && cached.total > 0) draw(cached.days, cached.total);
+  if (!force && cached && (Date.now() - cached.ts < 7200000) && cached.total > 0) return;
+
   try {
     const res = await fetch(`https://github-contributions-api.jogruber.de/v4/${CONFIG.githubUser}?y=last`);
     const data = await res.json();
@@ -373,10 +385,14 @@ async function loadGitHub() {
 
     if (total === 0) {
       const reposRes = await fetch(`https://api.github.com/users/${CONFIG.githubUser}/repos?sort=pushed&per_page=5`);
+      if (!reposRes.ok) return; // keep cached green squares on rate-limit
       const repos = await reposRes.json();
+      if (!Array.isArray(repos)) return;
+
       const counts = {};
-      await Promise.all((Array.isArray(repos) ? repos : []).map(async r => {
+      await Promise.all(repos.map(async r => {
         const cRes = await fetch(`https://api.github.com/repos/${CONFIG.githubUser}/${r.name}/commits?per_page=100`);
+        if (!cRes.ok) return;
         const commits = await cRes.json();
         if (Array.isArray(commits)) {
           commits.forEach(c => {
@@ -385,7 +401,9 @@ async function loadGitHub() {
           });
         }
       }));
-      total = Object.values(counts).reduce((a, b) => a + b, 0);
+      const sum = Object.values(counts).reduce((a, b) => a + b, 0);
+      if (sum === 0) return;
+      total = sum;
       days = days.map(d => {
         const n = counts[d.date] || 0;
         const lvl = n === 0 ? 0 : n === 1 ? 1 : n <= 3 ? 2 : n <= 6 ? 3 : 4;
@@ -393,12 +411,10 @@ async function loadGitHub() {
       });
     }
 
-    document.getElementById('gh-grid').innerHTML = days
-      .map(d => `<div class="gh-cell" style="background:${colors[d.level] || colors[0]}" title="${d.date}: ${d.count}"></div>`)
-      .join('');
-    document.getElementById('gh-total').textContent = total.toLocaleString();
+    localStorage.setItem('zeno_gh_cache', JSON.stringify({ ts: Date.now(), total, days }));
+    draw(days, total);
   } catch {
-    document.getElementById('gh-total').textContent = 'ERR';
+    if (!cached) document.getElementById('gh-total').textContent = 'ERR';
   }
 }
 
