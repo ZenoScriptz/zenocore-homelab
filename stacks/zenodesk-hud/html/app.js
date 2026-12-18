@@ -174,8 +174,9 @@ function renderCoros() {
   const sleep = h.sleep != null ? `${Number(h.sleep).toFixed(1)}h` : '--';
   const kcalNum = h.kcal != null ? Math.round(Number(h.kcal)) : null;
   const kcal = kcalNum != null ? `${kcalNum} kcal` : '-- kcal';
-  const hrv = c.hrv || '--';
-  const vo2fit = (c.vo2 || c.fit) ? `${c.vo2 || '--'} / ${c.fit || '--'}` : '--';
+  const hrv = c.hrv || (h.hrv != null ? Math.round(Number(h.hrv)) : '--');
+  const fit = c.fit || (h.fitness != null ? Math.round(Number(h.fitness)) : '--');
+  const vo2fit = (c.vo2 || fit !== '--') ? `${c.vo2 || '--'} / ${fit}` : '--';
 
   document.getElementById('home-rhr').textContent = rhr;
   document.getElementById('home-steps').textContent = steps;
