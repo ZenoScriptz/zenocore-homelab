@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>ZenoDesk HUD</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            obsidian: '#0B0F14',
+            card: '#131922',
+            emeraldglow: '#10B981',
+            icecyan: '#38BDF8',
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    * { -webkit-tap-highlight-color: transparent; user-select: none; }
+    body { background-color: #0B0F14; color: #F1F5F9; font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .bento-card {
+      background: linear-gradient(145deg, #141B25 0%, #10161E 100%);
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      border-radius: 1rem;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.35);
+    }
+    .dock-btn.active {
+      background: rgba(16, 185, 129, 0.18);
+      color: #10B981;
+      border-color: rgba(16, 185, 129, 0.45);
+      box-shadow: 0 0 14px rgba(16, 185, 129, 0.2);
+    }
+    .gh-grid {
+      display: grid;
+      grid-template-rows: repeat(7, 1fr);
+      grid-auto-flow: column;
+      gap: 3px;
+    }
+    .gh-cell { width: 10px; height: 10px; border-radius: 2px; }
+  </style>
+</head>
+<body class="h-screen w-screen overflow-hidden flex flex-col justify-between p-4 pb-3 gap-3">
+
+  <!-- TOP HEADER -->
+  <header class="flex items-baseline justify-between px-2 shrink-0">
+    <div class="flex items-baseline gap-2">
+      <span id="clock-time" class="text-4xl font-bold tracking-tight text-white">--:--</span>
+      <span id="clock-ampm" class="text-lg font-semibold text-icecyan">--</span>
+    </div>
+    <div class="flex items-center gap-3">
+      <span class="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+        <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>zenocore
+      </span>
+      <div id="clock-date" class="text-xl font-medium text-slate-300">Loading...</div>
+    </div>
+  </header>
+
+  <!-- 4-PAGE SWIPEABLE CAROUSEL -->
+  <main id="carousel" class="flex-1 flex overflow-x-auto snap-x snap-mandatory scroll-smooth no-scrollbar gap-4 min-h-0">
+
+    <!-- ==================== PAGE 1: HOME BENTO ==================== -->
+    <section data-page="0" class="min-w-full h-full snap-start grid grid-rows-3 gap-3 px-1">
+
+      <!-- ROW 1: DAY/WORKOUT PROGRESS + COROS READINESS -->
+      <div class="grid grid-cols-12 gap-3 min-h-0">
+        <div class="col-span-6 bento-card p-4 flex flex-col justify-between">
+          <div class="grid grid-cols-2 gap-4 h-full items-center">
+            <div>
+              <div class="flex justify-between items-center mb-1.5">
+                <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Day Progress</span>
+                <span id="day-pct" class="text-sm font-bold text-icecyan">--%</span>
+              </div>
+              <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden">
+                <div id="day-bar" class="h-full bg-gradient-to-r from-sky-500 to-cyan-300 rounded-full transition-all duration-500" style="width:0%"></div>
+              </div>
+              <div id="sleep-countdown" class="text-xs text-slate-400 mt-1.5">Cutoff 11:00 PM</div>
+            </div>
+            <div onclick="incrementWorkout()" class="cursor-pointer active:scale-95 transition-transform">
+              <div class="flex justify-between items-center mb-1.5">
+                <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Weekly Workouts</span>
+                <span id="workout-label" class="text-sm font-bold text-emerald-400">0/4</span>
+              </div>
+              <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden">
+                <div id="workout-bar" class="h-full bg-gradient-to-r from-emerald-600 to-emerald-400 rounded-full transition-all duration-300" style="width:0%"></div>
+              </div>
+              <div class="text-xs text-slate-400 mt-1.5">Tap to log session</div>
+            </div>
+          </div>
+        </div>
+
+        <div onclick="goToPage(2)" class="col-span-6 bento-card p-4 flex flex-col justify-between cursor-pointer active:scale-[0.99] transition-transform">
+          <div class="flex justify-between items-center">
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-400">Readiness</span>
+              <span id="coros-activity" class="text-xs text-slate-400">Tap to update</span>
+            </div>
+            <span class="text-xs text-slate-500">Watch Stats</span>
+          </div>
+          <div class="grid grid-cols-4 gap-2 mt-2">
+            <div class="bg-slate-900/70 rounded-lg p-2 text-center border border-white/5">
+              <div class="text-[11px] text-slate-400 uppercase">RHR</div>
+              <div id="home-rhr" class="text-lg font-bold text-white">--</div>
+            </div>
+            <div class="bg-slate-900/70 rounded-lg p-2 text-center border border-white/5">
+              <div class="text-[11px] text-slate-400 uppercase">HRV</div>
+              <div id="home-hrv" class="text-lg font-bold text-emerald-400">--</div>
+            </div>
+            <div class="bg-slate-900/70 rounded-lg p-2 text-center border border-white/5">
+              <div class="text-[11px] text-slate-400 uppercase">VO2</div>
+              <div id="home-vo2" class="text-lg font-bold text-icecyan">--</div>
+            </div>
+            <div class="bg-slate-900/70 rounded-lg p-2 text-center border border-white/5">
+              <div class="text-[11px] text-slate-400 uppercase">Fitness</div>
+              <div id="home-fitness" class="text-lg font-bold text-white">--</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ROW 2: PING + VITALS + GITHUB HEATMAP -->
+      <div class="grid grid-cols-12 gap-3 min-h-0">
+        <div class="col-span-2 bento-card p-4 flex flex-col justify-between">
+          <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Network</span>
+          <div>
+            <div class="flex items-baseline gap-1">
+              <span id="ping-ms" class="text-3xl font-bold text-emerald-400">--</span>
+              <span class="text-sm text-slate-400">ms</span>
+            </div>
+            <div id="ping-status" class="text-xs text-slate-500 mt-1">Checking...</div>
+          </div>
+        </div>
+
+        <div onclick="goToPage(1)" class="col-span-3 bento-card p-4 flex flex-col justify-between cursor-pointer">
+          <div class="flex justify-between items-center">
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">zenocore</span>
+            <span class="text-[10px] px-1.5 py-0.5 rounded bg-sky-500/10 text-sky-400">CT 100</span>
+          </div>
+          <div class="space-y-1.5 text-sm">
+            <div class="flex justify-between"><span class="text-slate-400">TEMP</span><span id="vital-temp" class="font-semibold text-emerald-400">45°C</span></div>
+            <div class="flex justify-between"><span class="text-slate-400">UPS</span><span id="vital-ups" class="font-semibold text-icecyan">AC Online</span></div>
+            <div class="flex justify-between"><span class="text-slate-400">BACKUP</span><span class="font-semibold text-white">Sun 03:00</span></div>
+          </div>
+        </div>
+
+        <div class="col-span-7 bento-card p-4 flex items-center justify-between gap-4 overflow-hidden">
+          <div id="gh-grid" class="gh-grid flex-1 overflow-hidden"></div>
+          <div class="text-right shrink-0 pl-2 border-l border-white/10">
+            <div class="text-xs font-semibold uppercase tracking-wider text-slate-400">GitHub</div>
+            <div id="gh-total" class="text-2xl font-bold text-white mt-0.5">--</div>
+            <div class="text-xs text-emerald-400 mt-0.5">ZenoScriptz</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ROW 3: WEATHER + LATEST MEMO -->
+      <div class="grid grid-cols-12 gap-3 min-h-0">
+        <div onclick="toggleSettings()" class="col-span-5 bento-card p-4 flex items-center justify-between cursor-pointer">
+          <div class="flex items-center gap-4">
+            <div id="weather-icon" class="text-5xl">⛅</div>
+            <div>
+              <div class="flex items-baseline gap-2">
+                <span id="weather-temp" class="text-4xl font-bold text-white">--°</span>
+                <span id="weather-city" class="text-xs uppercase tracking-wider text-icecyan font-semibold">Manila</span>
+              </div>
+              <div id="weather-desc" class="text-sm text-slate-300">Loading weather...</div>
+              <div id="weather-hl" class="text-xs text-slate-400 mt-0.5">H --°  L --°</div>
+            </div>
+          </div>
+          <div class="text-right text-xs text-slate-400">
+            <div>Humidity</div>
+            <div id="weather-hum" class="text-base font-semibold text-slate-200">--%</div>
+          </div>
+        </div>
+
+        <div onclick="goToPage(3)" class="col-span-7 bento-card p-4 flex flex-col justify-between cursor-pointer overflow-hidden">
+          <div class="flex justify-between items-center">
+            <span class="text-xs font-semibold uppercase tracking-wider text-emerald-400">Latest Memo • Second Brain</span>
+            <span id="home-memo-time" class="text-xs text-slate-500">--</span>
+          </div>
+          <p id="home-memo-text" class="text-base text-slate-100 line-clamp-2 leading-snug mt-1">Loading Memos...</p>
+          <div class="flex items-center justify-between text-xs text-slate-400 mt-1">
+            <span id="home-hydration-mini">💧 Water: 0.00L / 3.5L</span>
+            <span class="text-icecyan">Tap to view all →</span>
+          </div>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- ==================== PAGE 2: HOMELAB OPS ==================== -->
+    <section data-page="1" class="min-w-full h-full snap-start flex flex-col gap-3 px-1">
+      <div class="flex items-center justify-between px-1">
+        <h2 class="text-lg font-bold text-white">Homelab Ops <span class="text-xs font-normal text-slate-400 ml-2">zenocore • CT 100 docker-core</span></h2>
+        <span class="text-xs text-emerald-400 bg-emerald-500/10 px-2.5 py-1 rounded-full border border-emerald-500/20">Weekly Backups: Sun 03:00</span>
+      </div>
+
+      <div id="ops-links" class="grid grid-cols-5 gap-3"></div>
+
+      <div class="grid grid-cols-3 gap-3 flex-1 min-h-0">
+        <div class="bento-card p-4 flex flex-col justify-between">
+          <div class="text-xs font-semibold uppercase tracking-wider text-slate-400">NVMe Root Pool</div>
+          <div>
+            <div class="text-2xl font-bold text-white">128 GB <span class="text-sm font-normal text-slate-400">NVMe</span></div>
+            <div class="text-xs text-slate-400 mt-1">Proxmox VE • local-lvm</div>
+          </div>
+          <div class="text-xs text-emerald-400">Snapshot Backups Active</div>
+        </div>
+        <div class="bento-card p-4 flex flex-col justify-between">
+          <div class="text-xs font-semibold uppercase tracking-wider text-slate-400">Archive Storage</div>
+          <div>
+            <div class="text-2xl font-bold text-icecyan">1 TB <span class="text-sm font-normal text-slate-400">SATA HDD</span></div>
+            <div class="text-xs text-slate-400 mt-1">storage-1tb • is_mountpoint=1</div>
+          </div>
+          <div class="text-xs text-slate-300">Keep 4 weekly • 2 monthly (zstd)</div>
+        </div>
+        <div class="bento-card p-4 flex flex-col justify-between">
+          <div class="text-xs font-semibold uppercase tracking-wider text-slate-400">Power & Cooling</div>
+          <div>
+            <div class="text-2xl font-bold text-emerald-400">Battery Guard v2</div>
+            <div class="text-xs text-slate-400 mt-1">UPS Cutoff ≤ 15% • Headless</div>
+          </div>
+          <div class="text-xs text-slate-300">Discord alerts + WoL enabled</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== PAGE 3: HEALTH & HABITS ==================== -->
+    <section data-page="2" class="min-w-full h-full snap-start grid grid-cols-12 gap-3 px-1">
+      <div class="col-span-7 flex flex-col gap-3 min-h-0">
+        <div class="bento-card p-4">
+          <div class="flex justify-between items-center mb-2">
+            <span class="text-sm font-bold text-icecyan">💧 Daily Hydration</span>
+            <span id="water-val" class="text-lg font-bold text-white">0.00L / 3.50L</span>
+          </div>
+          <div class="w-full h-3 bg-slate-800 rounded-full overflow-hidden mb-3">
+            <div id="water-bar" class="h-full bg-gradient-to-r from-sky-500 to-emerald-400 transition-all duration-300" style="width:0%"></div>
+          </div>
+          <div class="grid grid-cols-3 gap-2">
+            <button onclick="addWater(0.25)" class="py-2 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/30 text-sky-300 font-semibold text-sm active:scale-95 transition">+250 ml</button>
+            <button onclick="addWater(0.5)" class="py-2 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 font-semibold text-sm active:scale-95 transition">+500 ml</button>
+            <button onclick="resetWater()" class="py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-white/10 text-slate-400 font-medium text-sm active:scale-95 transition">Reset</button>
+          </div>
+        </div>
+
+        <div class="bento-card p-4 flex-1 flex flex-col justify-between">
+          <div class="flex justify-between items-center mb-2">
+            <span class="text-sm font-bold text-white">Daily Protocol</span>
+            <span class="text-xs text-slate-400">Auto-resets daily</span>
+          </div>
+          <div id="habits-list" class="grid grid-cols-2 gap-2.5 flex-1"></div>
+        </div>
+      </div>
+
+      <div class="col-span-5 bento-card p-4 flex flex-col justify-between">
+        <div class="flex justify-between items-center">
+          <div>
+            <div class="text-sm font-bold text-emerald-400">Watch Metrics</div>
+            <div class="text-xs text-slate-400">Saved privately on this device</div>
+          </div>
+          <button onclick="toggleCorosEdit()" class="px-3 py-1 rounded-lg bg-white/5 border border-white/10 text-xs text-icecyan font-semibold">Edit</button>
+        </div>
+
+        <div id="coros-view" class="grid grid-cols-2 gap-2.5 my-3 flex-1">
+          <div class="bg-slate-900/70 rounded-xl p-3 border border-white/5 flex flex-col justify-center">
+            <span class="text-xs text-slate-400">Resting HR</span>
+            <span id="c-rhr" class="text-2xl font-bold text-white mt-1">--</span>
+          </div>
+          <div class="bg-slate-900/70 rounded-xl p-3 border border-white/5 flex flex-col justify-center">
+            <span class="text-xs text-slate-400">HRV (ms)</span>
+            <span id="c-hrv" class="text-2xl font-bold text-emerald-400 mt-1">--</span>
+          </div>
+          <div class="bg-slate-900/70 rounded-xl p-3 border border-white/5 flex flex-col justify-center">
+            <span class="text-xs text-slate-400">VO2 Max</span>
+            <span id="c-vo2" class="text-2xl font-bold text-icecyan mt-1">--</span>
+          </div>
+          <div class="bg-slate-900/70 rounded-xl p-3 border border-white/5 flex flex-col justify-center">
+            <span class="text-xs text-slate-400">Base Fitness</span>
+            <span id="c-fit" class="text-2xl font-bold text-white mt-1">--</span>
+          </div>
+        </div>
+
+        <div id="coros-form" class="hidden space-y-2 my-2">
+          <div class="grid grid-cols-2 gap-2">
+            <input id="in-rhr" type="text" placeholder="RHR" class="bg-slate-900 border border-white/15 rounded-lg px-3 py-2 text-sm text-white" />
+            <input id="in-hrv" type="text" placeholder="HRV (ms)" class="bg-slate-900 border border-white/15 rounded-lg px-3 py-2 text-sm text-white" />
+            <input id="in-vo2" type="text" placeholder="VO2 Max" class="bg-slate-900 border border-white/15 rounded-lg px-3 py-2 text-sm text-white" />
+            <input id="in-fit" type="text" placeholder="Fitness" class="bg-slate-900 border border-white/15 rounded-lg px-3 py-2 text-sm text-white" />
+          </div>
+          <input id="in-note" type="text" placeholder="Next session (e.g. Pickleball Sat)" class="w-full bg-slate-900 border border-white/15 rounded-lg px-3 py-2 text-sm text-white" />
+          <button onclick="saveCoros()" class="w-full py-2 rounded-lg bg-emerald-500 text-slate-950 font-bold text-sm">Save Locally</button>
+        </div>
+
+        <div class="text-xs text-slate-400 bg-slate-900/60 rounded-lg p-2.5 border border-white/5">
+          Next Session: <span id="c-note" class="text-slate-200 font-medium">Tap Edit to set</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== PAGE 4: SECOND BRAIN (MEMOS) ==================== -->
+    <section data-page="3" class="min-w-full h-full snap-start flex flex-col gap-3 px-1">
+      <div class="flex items-center justify-between px-1 shrink-0">
+        <h2 class="text-lg font-bold text-white">Second Brain <span class="text-xs font-normal text-slate-400 ml-2">Live from Memos</span></h2>
+        <button onclick="loadMemos()" class="px-3 py-1 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 text-xs font-semibold active:scale-95">↻ Refresh</button>
+      </div>
+      <div id="memos-feed" class="grid grid-cols-2 gap-3 overflow-y-auto no-scrollbar flex-1 min-h-0 pb-2">
+        <div class="bento-card p-4 text-sm text-slate-400">Loading memos...</div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- BOTTOM DOCK ("Every page, one tap") -->
+  <nav class="shrink-0 flex justify-center items-center">
+    <div class="flex items-center gap-2 px-3 py-2 rounded-2xl bg-[#111720]/90 border border-white/10 shadow-2xl backdrop-blur-md">
+      <button onclick="goToPage(0)" data-dock="0" class="dock-btn active flex items-center gap-2 px-4 py-2 rounded-xl border border-transparent text-slate-400 text-sm font-medium transition">
+        <span>🏠</span><span>Home</span>
+      </button>
+      <button onclick="goToPage(1)" data-dock="1" class="dock-btn flex items-center gap-2 px-4 py-2 rounded-xl border border-transparent text-slate-400 text-sm font-medium transition">
+        <span>🖥️</span><span>Ops</span>
+      </button>
+      <button onclick="goToPage(2)" data-dock="2" class="dock-btn flex items-center gap-2 px-4 py-2 rounded-xl border border-transparent text-slate-400 text-sm font-medium transition">
+        <span>🏃</span><span>Health</span>
+      </button>
+      <button onclick="goToPage(3)" data-dock="3" class="dock-btn flex items-center gap-2 px-4 py-2 rounded-xl border border-transparent text-slate-400 text-sm font-medium transition">
+        <span>🧠</span><span>Brain</span>
+      </button>
+      <div class="w-px h-6 bg-white/10 mx-1"></div>
+      <button onclick="toggleSettings()" title="HUD Settings" class="px-3 py-2 rounded-xl text-slate-400 hover:text-white active:scale-95 transition">⚙️</button>
+      <button onclick="location.reload()" title="Reload HUD" class="px-3 py-2 rounded-xl text-slate-400 hover:text-white active:scale-95 transition">↻</button>
+    </div>
+  </nav>
+
+  <!-- PRIVATE DEVICE SETTINGS MODAL -->
+  <div id="settings-modal" class="hidden fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center z-50">
+    <div class="bento-card p-5 w-96 space-y-3">
+      <div class="flex justify-between items-center">
+        <h3 class="text-base font-bold text-white">Local Device Settings</h3>
+        <button onclick="toggleSettings()" class="text-slate-400 text-sm">✕</button>
+      </div>
+      <p class="text-xs text-slate-400">Saved only in this browser (never sent to GitHub).</p>
+      <div>
+        <label class="text-xs text-slate-300">Weather City</label>
+        <input id="in-city" type="text" placeholder="e.g. Cotabato City" class="mt-1 w-full bg-slate-900 border border-white/15 rounded-lg px-3 py-2 text-sm text-white" />
+      </div>
+      <button onclick="saveCitySetting()" class="w-full py-2 rounded-lg bg-emerald-500 text-slate-950 font-bold text-sm">Save & Update Weather</button>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
