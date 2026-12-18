@@ -261,13 +261,36 @@ async function loadWeather() {
 
 // ================= GITHUB HEATMAP =================
 async function loadGitHub() {
+  const colors = ['#1E293B', '#064E3B', '#047857', '#10B981', '#34D399'];
   try {
     const res = await fetch(`https://github-contributions-api.jogruber.de/v4/${CONFIG.githubUser}?y=last`);
     const data = await res.json();
-    const days = (data.contributions || []).slice(-140);
-    const total = data.total?.lastYear ?? days.reduce((a, d) => a + d.count, 0);
+    let days = (data.contributions || []).slice(-140);
+    let total = data.total?.lastYear ?? 0;
 
-    const colors = ['#1E293B', '#064E3B', '#047857', '#10B981', '#34D399'];
+    // Fallback: build heatmap from public repos' commit history if profile activity is private
+    if (total === 0) {
+      const reposRes = await fetch(`https://api.github.com/users/${CONFIG.githubUser}/repos?sort=pushed&per_page=5`);
+      const repos = await reposRes.json();
+      const counts = {};
+      await Promise.all((Array.isArray(repos) ? repos : []).map(async r => {
+        const cRes = await fetch(`https://api.github.com/repos/${CONFIG.githubUser}/${r.name}/commits?per_page=100`);
+        const commits = await cRes.json();
+        if (Array.isArray(commits)) {
+          commits.forEach(c => {
+            const d = (c.commit?.author?.date || '').slice(0, 10);
+            if (d) counts[d] = (counts[d] || 0) + 1;
+          });
+        }
+      }));
+      total = Object.values(counts).reduce((a, b) => a + b, 0);
+      days = days.map(d => {
+        const n = counts[d.date] || 0;
+        const lvl = n === 0 ? 0 : n === 1 ? 1 : n <= 3 ? 2 : n <= 6 ? 3 : 4;
+        return { date: d.date, count: n, level: lvl };
+      });
+    }
+
     document.getElementById('gh-grid').innerHTML = days
       .map(d => `<div class="gh-cell" style="background:${colors[d.level] || colors[0]}" title="${d.date}: ${d.count}"></div>`)
       .join('');
@@ -317,10 +340,10 @@ async function loadMemos() {
 async function measureLatency() {
   const t0 = performance.now();
   try {
-    await fetch('https://1.1.1.1/cdn-cgi/trace', { mode: 'no-cors', cache: 'no-store' });
+    await fetch('https://api.github.com/zen', { mode: 'no-cors', cache: 'no-store' });
     const ms = Math.round(performance.now() - t0);
     document.getElementById('ping-ms').textContent = ms;
-    document.getElementById('ping-status').textContent = ms < 100 ? 'Fiber OK' : 'High Latency';
+    document.getElementById('ping-status').textContent = ms < 150 ? 'Fiber OK' : 'High Latency';
   } catch {
     document.getElementById('ping-ms').textContent = '--';
     document.getElementById('ping-status').textContent = 'Offline';
