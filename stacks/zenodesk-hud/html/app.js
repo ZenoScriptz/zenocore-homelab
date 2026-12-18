@@ -15,6 +15,8 @@ const HABITS = [
   { id: 'posture', label: '🧘 Desk Posture Check',     sub: 'Relax & retract shoulders' }
 ];
 
+let syncedHealth = null;
+
 function escapeHtml(str) {
   return String(str || '').replace(/[&<>"']/g, c => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
@@ -157,7 +159,7 @@ function incrementWorkout() {
   renderWorkout();
 }
 
-// ================= WATCH METRICS (LOCAL-ONLY) =================
+// ================= HEALTH SYNC + LOCAL WATCH METRICS =================
 function getCoros() {
   try { return JSON.parse(localStorage.getItem('zeno_coros')) || {}; }
   catch { return {}; }
@@ -165,17 +167,32 @@ function getCoros() {
 
 function renderCoros() {
   const c = getCoros();
-  document.getElementById('home-rhr').textContent = c.rhr || '--';
-  document.getElementById('home-hrv').textContent = c.hrv || '--';
-  document.getElementById('home-vo2').textContent = c.vo2 || '--';
-  document.getElementById('home-fitness').textContent = c.fit || '--';
-  document.getElementById('coros-activity').textContent = c.note || 'Tap to update';
+  const h = syncedHealth || {};
 
-  document.getElementById('c-rhr').textContent = c.rhr || '--';
-  document.getElementById('c-hrv').textContent = c.hrv || '--';
-  document.getElementById('c-vo2').textContent = c.vo2 || '--';
-  document.getElementById('c-fit').textContent = c.fit || '--';
+  const rhr = c.rhr || h.rhr || '--';
+  const steps = h.steps != null ? Number(h.steps).toLocaleString() : '--';
+  const sleep = h.sleep != null ? `${h.sleep}h` : '--';
+  const kcal = h.kcal != null ? `${h.kcal} kcal` : '-- kcal';
+  const hrv = c.hrv || '--';
+  const vo2fit = (c.vo2 || c.fit) ? `${c.vo2 || '--'} / ${c.fit || '--'}` : '--';
+
+  document.getElementById('home-rhr').textContent = rhr;
+  document.getElementById('home-steps').textContent = steps;
+  document.getElementById('home-sleep').textContent = sleep;
+  document.getElementById('home-hrv').textContent = hrv;
+  document.getElementById('home-kcal').textContent = kcal;
+  document.getElementById('health-sync-badge').textContent = h.syncedAt ? `Synced ${h.syncedAt}` : (c.note || 'Tap to update');
+
+  document.getElementById('c-rhr').textContent = rhr;
+  document.getElementById('c-steps').textContent = steps;
+  document.getElementById('c-sleep').textContent = sleep;
+  document.getElementById('c-kcal').textContent = h.kcal != null ? h.kcal : '--';
+  document.getElementById('c-hrv').textContent = hrv;
+  document.getElementById('c-vo2fit').textContent = vo2fit;
   document.getElementById('c-note').textContent = c.note || 'Tap Edit to set';
+  document.getElementById('health-last-sync').textContent = h.syncedAt
+    ? `Health synced ${h.syncedAt} • Watch local`
+    : 'Apple Health + Local Watch';
 }
 
 function toggleCorosEdit() {
@@ -201,6 +218,92 @@ function saveCoros() {
   }));
   renderCoros();
   toggleCorosEdit();
+}
+
+// ================= LIVE ZENOCORE VITALS (/data/vitals.json) =================
+async function loadVitals() {
+  try {
+    const res = await fetch(`/data/vitals.json?t=${Date.now()}`, { cache: 'no-store' });
+    if (!res.ok) throw new Error(res.status);
+    const v = await res.json();
+
+    const isDischarging = v.batt_status === 'Discharging';
+    const tempColor = v.temp_c >= 80 ? 'text-rose-400' : v.temp_c >= 65 ? 'text-amber-400' : 'text-emerald-400';
+
+    // Header pill
+    const pill = document.getElementById('header-node-pill');
+    const dot = document.getElementById('header-node-dot');
+    const pillTxt = document.getElementById('header-node-text');
+    if (isDischarging) {
+      pill.className = 'inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30';
+      dot.className = 'w-1.5 h-1.5 rounded-full bg-amber-400 animate-ping';
+      pillTxt.textContent = `ON BATT ${v.batt_pct}%`;
+    } else {
+      pill.className = 'inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20';
+      dot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse';
+      pillTxt.textContent = `zenocore • ${v.temp_c}°C`;
+    }
+
+    // Home card
+    document.getElementById('vital-cpu').textContent = `CPU ${v.cpu_pct}%`;
+    const tEl = document.getElementById('vital-temp');
+    tEl.textContent = `${v.temp_c}°C`;
+    tEl.className = `font-semibold ${tempColor}`;
+    document.getElementById('vital-ram').textContent = `${v.ram_pct}%`;
+    document.getElementById('vital-ups').textContent = `${v.batt_pct}% • ${isDischarging ? 'BATT' : 'AC'}`;
+
+    // Ops page
+    document.getElementById('ops-uptime').textContent = `zenocore • Up ${v.uptime} • ${v.updated_at}`;
+    document.getElementById('ops-ram').textContent = `RAM ${v.ram_pct}% (${v.ram_used_gb}/${v.ram_total_gb}G)`;
+    document.getElementById('ops-nvme').textContent = `NVMe ${v.nvme_used} / ${v.nvme_total} (${v.nvme_pct}%)`;
+    document.getElementById('ops-cpu').textContent = `CPU Load: ${v.cpu_pct}%`;
+    document.getElementById('ops-hdd').textContent = `${v.hdd_used} / ${v.hdd_total}`;
+    document.getElementById('ops-hdd-sub').textContent = `storage-1tb • ${v.hdd_pct}% used`;
+    document.getElementById('ops-batt').textContent = `UPS ${v.batt_pct}% (${v.batt_status})`;
+    document.getElementById('ops-temp').textContent = `CPU Temp: ${v.temp_c}°C`;
+  } catch {
+    document.getElementById('header-node-text').textContent = 'zenocore';
+  }
+}
+
+// ================= LIVE UPTIME KUMA (/api/kuma/*) =================
+async function loadKuma() {
+  try {
+    const [metaRes, hbRes] = await Promise.all([
+      fetch('/api/kuma/status', { cache: 'no-store' }),
+      fetch('/api/kuma/hb', { cache: 'no-store' })
+    ]);
+    if (!metaRes.ok || !hbRes.ok) throw new Error('kuma');
+    const meta = await metaRes.json();
+    const hb = await hbRes.json();
+
+    const monitors = (meta.publicGroupList || []).flatMap(g => g.monitorList || []);
+    if (!monitors.length) throw new Error('empty');
+
+    document.getElementById('kuma-monitors').innerHTML = monitors.slice(0, 6).map(m => {
+      const list = (hb.heartbeatList || {})[String(m.id)] || [];
+      const latest = list[list.length - 1] || {};
+      const upRatio = (hb.uptimeList || {})[`${m.id}_24`];
+      const upPct = upRatio != null ? `${(upRatio * 100).toFixed(1)}%` : '--';
+      const isUp = latest.status === 1;
+      const ping = latest.ping != null ? `${Math.round(latest.ping)}ms` : '--';
+
+      return `
+        <div class="bento-card p-3 flex items-center justify-between">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <span class="w-2.5 h-2.5 rounded-full shrink-0 ${isUp ? 'bg-emerald-400 shadow-[0_0_8px_#10B981]' : 'bg-rose-500'}"></span>
+            <div class="truncate">
+              <div class="text-sm font-semibold text-white truncate">${escapeHtml(m.name)}</div>
+              <div class="text-[11px] text-slate-400">24h Uptime: ${upPct}</div>
+            </div>
+          </div>
+          <span class="text-xs font-mono ${isUp ? 'text-emerald-400' : 'text-rose-400'} shrink-0 ml-2">${ping}</span>
+        </div>`;
+    }).join('');
+  } catch {
+    document.getElementById('kuma-monitors').innerHTML =
+      `<div class="bento-card p-3 text-xs text-slate-400 col-span-3">Uptime Kuma status unavailable (verify "homelab" status page).</div>`;
+  }
 }
 
 // ================= PRIVATE CITY SETTINGS & WEATHER =================
@@ -268,7 +371,6 @@ async function loadGitHub() {
     let days = (data.contributions || []).slice(-140);
     let total = data.total?.lastYear ?? 0;
 
-    // Fallback: build heatmap from public repos' commit history if profile activity is private
     if (total === 0) {
       const reposRes = await fetch(`https://api.github.com/users/${CONFIG.githubUser}/repos?sort=pushed&per_page=5`);
       const repos = await reposRes.json();
@@ -300,7 +402,7 @@ async function loadGitHub() {
   }
 }
 
-// ================= MEMOS FEED (/api/memos) =================
+// ================= MEMOS + #hud-health PARSER =================
 function timeAgo(ts) {
   if (!ts) return '';
   const diff = Math.floor((Date.now() - new Date(ts).getTime()) / 60000);
@@ -311,22 +413,36 @@ function timeAgo(ts) {
 
 async function loadMemos() {
   try {
-    const res = await fetch('/api/memos?pageSize=12');
+    const res = await fetch('/api/memos?pageSize=25', { cache: 'no-store' });
     if (!res.ok) throw new Error(res.status);
     const data = await res.json();
     const list = Array.isArray(data) ? data : (data.memos || []);
 
-    if (!list.length) {
-      document.getElementById('home-memo-text').textContent = 'No public memos yet — send one via Quick Memo!';
-      document.getElementById('memos-feed').innerHTML = `<div class="bento-card p-4 text-sm text-slate-400">No memos returned from /api/memos.</div>`;
+    // Extract latest #hud-health sync payload
+    const healthMemo = list.find(m => (m.content || '').trim().toLowerCase().startsWith('#hud-health'));
+    if (healthMemo) {
+      try {
+        const jsonPart = healthMemo.content.replace(/^#hud-health\s*/i, '').trim();
+        const parsed = JSON.parse(jsonPart);
+        syncedHealth = { ...parsed, syncedAt: timeAgo(healthMemo.createTime || healthMemo.displayTime) };
+        renderCoros();
+      } catch {}
+    }
+
+    // Filter out #hud-health from visible Second Brain feed
+    const visible = list.filter(m => !(m.content || '').trim().toLowerCase().startsWith('#hud-health'));
+
+    if (!visible.length) {
+      document.getElementById('home-memo-text').textContent = 'No memos yet — send one via Quick Memo!';
+      document.getElementById('memos-feed').innerHTML = `<div class="bento-card p-4 text-sm text-slate-400">No memos yet.</div>`;
       return;
     }
 
-    const latest = list[0];
+    const latest = visible[0];
     document.getElementById('home-memo-text').textContent = (latest.content || '').replace(/\n/g, ' ');
     document.getElementById('home-memo-time').textContent = timeAgo(latest.createTime || latest.displayTime);
 
-    document.getElementById('memos-feed').innerHTML = list.map(m => `
+    document.getElementById('memos-feed').innerHTML = visible.map(m => `
       <div class="bento-card p-4 flex flex-col justify-between gap-2">
         <p class="text-sm text-slate-100 whitespace-pre-line leading-relaxed">${escapeHtml(m.content)}</p>
         <div class="text-[11px] text-slate-500">${timeAgo(m.createTime || m.displayTime)}</div>
@@ -379,6 +495,8 @@ renderHabits();
 renderWorkout();
 renderCoros();
 renderOpsLinks();
+loadVitals();
+loadKuma();
 loadWeather();
 loadGitHub();
 loadMemos();
@@ -386,6 +504,8 @@ measureLatency();
 
 setInterval(updateClock, 15000);
 setInterval(measureLatency, 30000);
-setInterval(loadWeather, 600000);
+setInterval(loadVitals, 60000);
+setInterval(loadKuma, 60000);
 setInterval(loadMemos, 120000);
+setInterval(loadWeather, 600000);
 setInterval(loadGitHub, 1800000);

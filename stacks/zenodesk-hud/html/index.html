@@ -54,8 +54,9 @@
       <span id="clock-ampm" class="text-lg font-semibold text-icecyan">--</span>
     </div>
     <div class="flex items-center gap-3">
-      <span class="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-        <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>zenocore
+      <span id="header-node-pill" class="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+        <span id="header-node-dot" class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+        <span id="header-node-text">zenocore</span>
       </span>
       <div id="clock-date" class="text-xl font-medium text-slate-300">Loading...</div>
     </div>
@@ -67,7 +68,7 @@
     <!-- ==================== PAGE 1: HOME BENTO ==================== -->
     <section data-page="0" class="min-w-full h-full snap-start grid grid-rows-3 gap-3 px-1">
 
-      <!-- ROW 1: DAY/WORKOUT PROGRESS + COROS READINESS -->
+      <!-- ROW 1: DAY/WORKOUT PROGRESS + HEALTH READINESS -->
       <div class="grid grid-cols-12 gap-3 min-h-0">
         <div class="col-span-6 bento-card p-4 flex flex-col justify-between">
           <div class="grid grid-cols-2 gap-4 h-full items-center">
@@ -98,9 +99,9 @@
           <div class="flex justify-between items-center">
             <div class="flex items-center gap-2">
               <span class="text-xs font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-400">Readiness</span>
-              <span id="coros-activity" class="text-xs text-slate-400">Tap to update</span>
+              <span id="health-sync-badge" class="text-xs text-slate-400">Waiting sync</span>
             </div>
-            <span class="text-xs text-slate-500">Watch Stats</span>
+            <span id="home-kcal" class="text-xs text-icecyan font-medium">-- kcal</span>
           </div>
           <div class="grid grid-cols-4 gap-2 mt-2">
             <div class="bg-slate-900/70 rounded-lg p-2 text-center border border-white/5">
@@ -108,22 +109,22 @@
               <div id="home-rhr" class="text-lg font-bold text-white">--</div>
             </div>
             <div class="bg-slate-900/70 rounded-lg p-2 text-center border border-white/5">
+              <div class="text-[11px] text-slate-400 uppercase">Steps</div>
+              <div id="home-steps" class="text-lg font-bold text-emerald-400">--</div>
+            </div>
+            <div class="bg-slate-900/70 rounded-lg p-2 text-center border border-white/5">
+              <div class="text-[11px] text-slate-400 uppercase">Sleep</div>
+              <div id="home-sleep" class="text-lg font-bold text-icecyan">--</div>
+            </div>
+            <div class="bg-slate-900/70 rounded-lg p-2 text-center border border-white/5">
               <div class="text-[11px] text-slate-400 uppercase">HRV</div>
-              <div id="home-hrv" class="text-lg font-bold text-emerald-400">--</div>
-            </div>
-            <div class="bg-slate-900/70 rounded-lg p-2 text-center border border-white/5">
-              <div class="text-[11px] text-slate-400 uppercase">VO2</div>
-              <div id="home-vo2" class="text-lg font-bold text-icecyan">--</div>
-            </div>
-            <div class="bg-slate-900/70 rounded-lg p-2 text-center border border-white/5">
-              <div class="text-[11px] text-slate-400 uppercase">Fitness</div>
-              <div id="home-fitness" class="text-lg font-bold text-white">--</div>
+              <div id="home-hrv" class="text-lg font-bold text-white">--</div>
             </div>
           </div>
         </div>
       </div>
 
-      <!-- ROW 2: PING + VITALS + GITHUB HEATMAP -->
+      <!-- ROW 2: PING + LIVE VITALS + GITHUB HEATMAP -->
       <div class="grid grid-cols-12 gap-3 min-h-0">
         <div class="col-span-2 bento-card p-4 flex flex-col justify-between">
           <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Network</span>
@@ -139,12 +140,12 @@
         <div onclick="goToPage(1)" class="col-span-3 bento-card p-4 flex flex-col justify-between cursor-pointer">
           <div class="flex justify-between items-center">
             <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">zenocore</span>
-            <span class="text-[10px] px-1.5 py-0.5 rounded bg-sky-500/10 text-sky-400">CT 100</span>
+            <span id="vital-cpu" class="text-[10px] px-1.5 py-0.5 rounded bg-sky-500/10 text-sky-400">CPU --%</span>
           </div>
           <div class="space-y-1.5 text-sm">
-            <div class="flex justify-between"><span class="text-slate-400">TEMP</span><span id="vital-temp" class="font-semibold text-emerald-400">45°C</span></div>
-            <div class="flex justify-between"><span class="text-slate-400">UPS</span><span id="vital-ups" class="font-semibold text-icecyan">AC Online</span></div>
-            <div class="flex justify-between"><span class="text-slate-400">BACKUP</span><span class="font-semibold text-white">Sun 03:00</span></div>
+            <div class="flex justify-between"><span class="text-slate-400">TEMP</span><span id="vital-temp" class="font-semibold text-emerald-400">--°C</span></div>
+            <div class="flex justify-between"><span class="text-slate-400">RAM</span><span id="vital-ram" class="font-semibold text-white">--%</span></div>
+            <div class="flex justify-between"><span class="text-slate-400">UPS</span><span id="vital-ups" class="font-semibold text-icecyan">--%</span></div>
           </div>
         </div>
 
@@ -195,37 +196,46 @@
 
     <!-- ==================== PAGE 2: HOMELAB OPS ==================== -->
     <section data-page="1" class="min-w-full h-full snap-start flex flex-col gap-3 px-1">
-      <div class="flex items-center justify-between px-1">
-        <h2 class="text-lg font-bold text-white">Homelab Ops <span class="text-xs font-normal text-slate-400 ml-2">zenocore • CT 100 docker-core</span></h2>
+      <div class="flex items-center justify-between px-1 shrink-0">
+        <h2 class="text-lg font-bold text-white">Homelab Ops <span id="ops-uptime" class="text-xs font-normal text-slate-400 ml-2">zenocore • loading...</span></h2>
         <span class="text-xs text-emerald-400 bg-emerald-500/10 px-2.5 py-1 rounded-full border border-emerald-500/20">Weekly Backups: Sun 03:00</span>
       </div>
 
-      <div id="ops-links" class="grid grid-cols-5 gap-3"></div>
+      <!-- Quick Links -->
+      <div id="ops-links" class="grid grid-cols-5 gap-3 shrink-0"></div>
 
+      <!-- Live Uptime Kuma Strip -->
+      <div id="kuma-monitors" class="grid grid-cols-3 gap-3 shrink-0">
+        <div class="bento-card p-3 text-xs text-slate-400">Loading Uptime Kuma...</div>
+      </div>
+
+      <!-- Live Host Telemetry -->
       <div class="grid grid-cols-3 gap-3 flex-1 min-h-0">
         <div class="bento-card p-4 flex flex-col justify-between">
-          <div class="text-xs font-semibold uppercase tracking-wider text-slate-400">NVMe Root Pool</div>
+          <div class="text-xs font-semibold uppercase tracking-wider text-slate-400">Compute & NVMe</div>
           <div>
-            <div class="text-2xl font-bold text-white">128 GB <span class="text-sm font-normal text-slate-400">NVMe</span></div>
-            <div class="text-xs text-slate-400 mt-1">Proxmox VE • local-lvm</div>
+            <div id="ops-ram" class="text-2xl font-bold text-white">RAM --%</div>
+            <div id="ops-nvme" class="text-xs text-slate-400 mt-1">NVMe -- / --</div>
           </div>
-          <div class="text-xs text-emerald-400">Snapshot Backups Active</div>
+          <div id="ops-cpu" class="text-xs text-emerald-400">CPU Load: --%</div>
         </div>
+
         <div class="bento-card p-4 flex flex-col justify-between">
           <div class="text-xs font-semibold uppercase tracking-wider text-slate-400">Archive Storage</div>
           <div>
-            <div class="text-2xl font-bold text-icecyan">1 TB <span class="text-sm font-normal text-slate-400">SATA HDD</span></div>
-            <div class="text-xs text-slate-400 mt-1">storage-1tb • is_mountpoint=1</div>
+            <div id="ops-hdd" class="text-2xl font-bold text-icecyan">1 TB HDD</div>
+            <div id="ops-hdd-sub" class="text-xs text-slate-400 mt-1">storage-1tb • is_mountpoint=1</div>
           </div>
           <div class="text-xs text-slate-300">Keep 4 weekly • 2 monthly (zstd)</div>
         </div>
+
         <div class="bento-card p-4 flex flex-col justify-between">
-          <div class="text-xs font-semibold uppercase tracking-wider text-slate-400">Power & Cooling</div>
+          <div class="text-xs font-semibold uppercase tracking-wider text-slate-400">Power & Thermals</div>
           <div>
-            <div class="text-2xl font-bold text-emerald-400">Battery Guard v2</div>
-            <div class="text-xs text-slate-400 mt-1">UPS Cutoff ≤ 15% • Headless</div>
+            <div id="ops-batt" class="text-2xl font-bold text-emerald-400">UPS --%</div>
+            <div id="ops-temp" class="text-xs text-slate-400 mt-1">CPU Temp: --°C</div>
           </div>
-          <div class="text-xs text-slate-300">Discord alerts + WoL enabled</div>
+          <div class="text-xs text-slate-300">Battery Guard v2 (≤ 15% shutdown)</div>
         </div>
       </div>
     </section>
@@ -260,37 +270,45 @@
       <div class="col-span-5 bento-card p-4 flex flex-col justify-between">
         <div class="flex justify-between items-center">
           <div>
-            <div class="text-sm font-bold text-emerald-400">Watch Metrics</div>
-            <div class="text-xs text-slate-400">Saved privately on this device</div>
+            <div class="text-sm font-bold text-emerald-400">Health & Watch</div>
+            <div id="health-last-sync" class="text-xs text-slate-400">Apple Health + Local Watch</div>
           </div>
           <button onclick="toggleCorosEdit()" class="px-3 py-1 rounded-lg bg-white/5 border border-white/10 text-xs text-icecyan font-semibold">Edit</button>
         </div>
 
-        <div id="coros-view" class="grid grid-cols-2 gap-2.5 my-3 flex-1">
-          <div class="bg-slate-900/70 rounded-xl p-3 border border-white/5 flex flex-col justify-center">
-            <span class="text-xs text-slate-400">Resting HR</span>
-            <span id="c-rhr" class="text-2xl font-bold text-white mt-1">--</span>
+        <div id="coros-view" class="grid grid-cols-2 gap-2 my-2 flex-1">
+          <div class="bg-slate-900/70 rounded-xl p-2.5 border border-white/5 flex flex-col justify-center">
+            <span class="text-[11px] text-slate-400">Resting HR</span>
+            <span id="c-rhr" class="text-xl font-bold text-white mt-0.5">--</span>
           </div>
-          <div class="bg-slate-900/70 rounded-xl p-3 border border-white/5 flex flex-col justify-center">
-            <span class="text-xs text-slate-400">HRV (ms)</span>
-            <span id="c-hrv" class="text-2xl font-bold text-emerald-400 mt-1">--</span>
+          <div class="bg-slate-900/70 rounded-xl p-2.5 border border-white/5 flex flex-col justify-center">
+            <span class="text-[11px] text-slate-400">Steps (Health)</span>
+            <span id="c-steps" class="text-xl font-bold text-emerald-400 mt-0.5">--</span>
           </div>
-          <div class="bg-slate-900/70 rounded-xl p-3 border border-white/5 flex flex-col justify-center">
-            <span class="text-xs text-slate-400">VO2 Max</span>
-            <span id="c-vo2" class="text-2xl font-bold text-icecyan mt-1">--</span>
+          <div class="bg-slate-900/70 rounded-xl p-2.5 border border-white/5 flex flex-col justify-center">
+            <span class="text-[11px] text-slate-400">Sleep (hrs)</span>
+            <span id="c-sleep" class="text-xl font-bold text-icecyan mt-0.5">--</span>
           </div>
-          <div class="bg-slate-900/70 rounded-xl p-3 border border-white/5 flex flex-col justify-center">
-            <span class="text-xs text-slate-400">Base Fitness</span>
-            <span id="c-fit" class="text-2xl font-bold text-white mt-1">--</span>
+          <div class="bg-slate-900/70 rounded-xl p-2.5 border border-white/5 flex flex-col justify-center">
+            <span class="text-[11px] text-slate-400">Active kcal</span>
+            <span id="c-kcal" class="text-xl font-bold text-white mt-0.5">--</span>
+          </div>
+          <div class="bg-slate-900/70 rounded-xl p-2.5 border border-white/5 flex flex-col justify-center">
+            <span class="text-[11px] text-slate-400">HRV (Watch)</span>
+            <span id="c-hrv" class="text-xl font-bold text-emerald-400 mt-0.5">--</span>
+          </div>
+          <div class="bg-slate-900/70 rounded-xl p-2.5 border border-white/5 flex flex-col justify-center">
+            <span class="text-[11px] text-slate-400">VO2 / Fitness</span>
+            <span id="c-vo2fit" class="text-xl font-bold text-icecyan mt-0.5">--</span>
           </div>
         </div>
 
         <div id="coros-form" class="hidden space-y-2 my-2">
           <div class="grid grid-cols-2 gap-2">
-            <input id="in-rhr" type="text" placeholder="RHR" class="bg-slate-900 border border-white/15 rounded-lg px-3 py-2 text-sm text-white" />
+            <input id="in-rhr" type="text" placeholder="RHR override" class="bg-slate-900 border border-white/15 rounded-lg px-3 py-2 text-sm text-white" />
             <input id="in-hrv" type="text" placeholder="HRV (ms)" class="bg-slate-900 border border-white/15 rounded-lg px-3 py-2 text-sm text-white" />
             <input id="in-vo2" type="text" placeholder="VO2 Max" class="bg-slate-900 border border-white/15 rounded-lg px-3 py-2 text-sm text-white" />
-            <input id="in-fit" type="text" placeholder="Fitness" class="bg-slate-900 border border-white/15 rounded-lg px-3 py-2 text-sm text-white" />
+            <input id="in-fit" type="text" placeholder="Base Fitness" class="bg-slate-900 border border-white/15 rounded-lg px-3 py-2 text-sm text-white" />
           </div>
           <input id="in-note" type="text" placeholder="Next session (e.g. Pickleball Sat)" class="w-full bg-slate-900 border border-white/15 rounded-lg px-3 py-2 text-sm text-white" />
           <button onclick="saveCoros()" class="w-full py-2 rounded-lg bg-emerald-500 text-slate-950 font-bold text-sm">Save Locally</button>
@@ -346,7 +364,7 @@
       <p class="text-xs text-slate-400">Saved only in this browser (never sent to GitHub).</p>
       <div>
         <label class="text-xs text-slate-300">Weather City</label>
-        <input id="in-city" type="text" placeholder="e.g. Cotabato City" class="mt-1 w-full bg-slate-900 border border-white/15 rounded-lg px-3 py-2 text-sm text-white" />
+        <input id="in-city" type="text" placeholder="e.g. Manila" class="mt-1 w-full bg-slate-900 border border-white/15 rounded-lg px-3 py-2 text-sm text-white" />
       </div>
       <button onclick="saveCitySetting()" class="w-full py-2 rounded-lg bg-emerald-500 text-slate-950 font-bold text-sm">Save & Update Weather</button>
     </div>
