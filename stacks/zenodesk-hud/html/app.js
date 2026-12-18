@@ -169,10 +169,11 @@ function renderCoros() {
   const c = getCoros();
   const h = syncedHealth || {};
 
-  const rhr = c.rhr || h.rhr || '--';
-  const steps = h.steps != null ? Number(h.steps).toLocaleString() : '--';
-  const sleep = h.sleep != null ? `${h.sleep}h` : '--';
-  const kcal = h.kcal != null ? `${h.kcal} kcal` : '-- kcal';
+  const rhr = c.rhr || (h.rhr != null ? Math.round(Number(h.rhr)) : '--');
+  const steps = h.steps != null ? Math.round(Number(h.steps)).toLocaleString() : '--';
+  const sleep = h.sleep != null ? `${Number(h.sleep).toFixed(1)}h` : '--';
+  const kcalNum = h.kcal != null ? Math.round(Number(h.kcal)) : null;
+  const kcal = kcalNum != null ? `${kcalNum} kcal` : '-- kcal';
   const hrv = c.hrv || '--';
   const vo2fit = (c.vo2 || c.fit) ? `${c.vo2 || '--'} / ${c.fit || '--'}` : '--';
 
@@ -186,7 +187,7 @@ function renderCoros() {
   document.getElementById('c-rhr').textContent = rhr;
   document.getElementById('c-steps').textContent = steps;
   document.getElementById('c-sleep').textContent = sleep;
-  document.getElementById('c-kcal').textContent = h.kcal != null ? h.kcal : '--';
+  document.getElementById('c-kcal').textContent = kcalNum != null ? kcalNum : '--';
   document.getElementById('c-hrv').textContent = hrv;
   document.getElementById('c-vo2fit').textContent = vo2fit;
   document.getElementById('c-note').textContent = c.note || 'Tap Edit to set';
@@ -363,13 +364,45 @@ async function loadWeather() {
 }
 
 // ================= GITHUB HEATMAP =================
+// ================= GITHUB HEATMAP =================
 async function loadGitHub(force = false) {
   const colors = ['#1E293B', '#064E3B', '#047857', '#10B981', '#34D399'];
+  const monthNames = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+
   const draw = (days, total) => {
-    document.getElementById('gh-grid').innerHTML = days
-      .map(d => `<div class="gh-cell" style="background:${colors[d.level] || colors[0]}" title="${d.date}: ${d.count}"></div>`)
-      .join('');
-    document.getElementById('gh-total').textContent = total.toLocaleString();
+    const weeks = Math.ceil(days.length / 7);
+    let lastM = '';
+    const monthCells = [];
+    for (let w = 0; w < weeks; w++) {
+      const mIdx = Number((days[w * 7]?.date || '').slice(5, 7)) - 1;
+      const mStr = mIdx >= 0 ? monthNames[mIdx] : '';
+      monthCells.push(`<span class="text-[9px] text-slate-400 leading-none">${mStr !== lastM ? mStr : ''}</span>`);
+      lastM = mStr;
+    }
+
+    // Calculate today's commits & active streak
+    const todayCount = days[days.length - 1]?.count || 0;
+    let streak = 0;
+    for (let i = days.length - 1; i >= 0; i--) {
+      if (days[i].count > 0) streak++;
+      else if (i === days.length - 1) continue;
+      else break;
+    }
+
+    const gridWrap = document.getElementById('gh-grid');
+    gridWrap.className = 'flex-1 min-w-0 overflow-hidden flex flex-col justify-center gap-1.5';
+    gridWrap.innerHTML = `
+      <div class="pl-4" style="display:grid;grid-template-columns:repeat(${weeks},10px);gap:3px;">${monthCells.join('')}</div>
+      <div class="flex items-start gap-1">
+        <div class="grid grid-rows-7 gap-[3px] text-[8px] text-slate-500 leading-[10px] w-3 shrink-0">
+          <span></span><span>M</span><span></span><span>W</span><span></span><span>F</span><span></span>
+        </div>
+        <div class="gh-grid">
+          ${days.map(d => `<div class="gh-cell" style="background:${colors[d.level] || colors[0]}" title="${d.date}: ${d.count} commits"></div>`).join('')}
+        </div>
+      </div>`;
+
+    document.getElementById('gh-total').innerHTML = `${total.toLocaleString()}<div class="text-[10px] font-normal text-slate-400 mt-0.5">Today: ${todayCount} • ${streak}d streak</div>`;
   };
 
   let cached = null;
@@ -385,7 +418,7 @@ async function loadGitHub(force = false) {
 
     if (total === 0) {
       const reposRes = await fetch(`https://api.github.com/users/${CONFIG.githubUser}/repos?sort=pushed&per_page=5`);
-      if (!reposRes.ok) return; // keep cached green squares on rate-limit
+      if (!reposRes.ok) return;
       const repos = await reposRes.json();
       if (!Array.isArray(repos)) return;
 
