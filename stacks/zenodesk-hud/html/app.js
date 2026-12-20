@@ -8,14 +8,9 @@ const CONFIG = {
   workoutGoal: 4
 };
 
-const HABITS = [
-  { id: 'protein', label: '🥩 Protein + Vit C',       sub: 'Balanced meal pair' },
-  { id: 'coffee',  label: '☕ 90m Coffee Gap',         sub: 'Space from meals' },
-  { id: 'order',   label: '🥗 Fiber → Protein → Carbs', sub: 'Meal eat order' },
-  { id: 'posture', label: '🧘 Desk Posture Check',     sub: 'Relax & retract shoulders' }
-];
-
 let syncedHealth = null;
+let cachedMemos = [];
+let activeBrainTag = 'all';
 
 function escapeHtml(str) {
   return String(str || '').replace(/[&<>"']/g, c => ({
@@ -89,8 +84,8 @@ function getWeekKey() {
 }
 
 function loadDailyState() {
-  try { return JSON.parse(localStorage.getItem(`zeno_daily_${getTodayKey()}`)) || { water: 0, habits: {} }; }
-  catch { return { water: 0, habits: {} }; }
+  try { return JSON.parse(localStorage.getItem(`zeno_daily_${getTodayKey()}`)) || { water: 0, pomo: 0 }; }
+  catch { return { water: 0, pomo: 0 }; }
 }
 
 function saveDailyState(state) {
@@ -119,32 +114,6 @@ function resetWater() {
   renderWater();
 }
 
-function renderHabits() {
-  const s = loadDailyState();
-  document.getElementById('habits-list').innerHTML = HABITS.map(h => {
-    const done = !!s.habits[h.id];
-    return `
-      <button onclick="toggleHabit('${h.id}')" class="text-left p-3 rounded-xl border transition active:scale-95 flex flex-col justify-between ${
-        done
-          ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
-          : 'bg-slate-900/70 border-white/10 text-slate-200'
-      }">
-        <div class="flex justify-between items-center w-full">
-          <span class="text-sm font-semibold">${h.label}</span>
-          <span class="text-xs">${done ? '✅' : '○'}</span>
-        </div>
-        <span class="text-[11px] text-slate-400 mt-1">${h.sub}</span>
-      </button>`;
-  }).join('');
-}
-
-function toggleHabit(id) {
-  const s = loadDailyState();
-  s.habits[id] = !s.habits[id];
-  saveDailyState(s);
-  renderHabits();
-}
-
 function renderWorkout() {
   const count = Number(localStorage.getItem(`zeno_workout_${getWeekKey()}`) || 0);
   const pct = Math.min(100, Math.round((count / CONFIG.workoutGoal) * 100));
@@ -157,6 +126,93 @@ function incrementWorkout() {
   const next = (Number(localStorage.getItem(wKey) || 0) + 1) % (CONFIG.workoutGoal + 1);
   localStorage.setItem(wKey, next);
   renderWorkout();
+}
+
+// ================= DESK POMODORO TIMER =================
+let pomo = { total: 25 * 60, left: 25 * 60, mode: 'FOCUS', running: false, timer: null };
+
+function playChime() {
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    [523.25, 659.25].forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = freq;
+      gain.gain.setValueAtTime(0.12, ctx.currentTime + i * 0.22);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + i * 0.22 + 0.5);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(ctx.currentTime + i * 0.22);
+      osc.stop(ctx.currentTime + i * 0.22 + 0.52);
+    });
+  } catch {}
+}
+
+function renderPomodoro() {
+  const m = String(Math.floor(pomo.left / 60)).padStart(2, '0');
+  const s = String(pomo.left % 60).padStart(2, '0');
+  document.getElementById('pomo-time').textContent = `${m}:${s}`;
+
+  const donePct = pomo.total > 0 ? Math.round(((pomo.total - pomo.left) / pomo.total) * 100) : 0;
+  document.getElementById('pomo-bar').style.width = `${donePct}%`;
+
+  const modeEl = document.getElementById('pomo-mode');
+  modeEl.textContent = pomo.running ? pomo.mode : (pomo.left === 0 ? 'DONE!' : 'READY');
+  modeEl.className = pomo.mode === 'BREAK'
+    ? 'text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-sky-500/15 text-icecyan'
+    : 'text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-400';
+
+  document.getElementById('pomo-toggle').textContent = pomo.running ? 'Pause' : 'Start';
+  const sessions = loadDailyState().pomo || 0;
+  document.getElementById('pomo-sessions').textContent = `${sessions} session${sessions === 1 ? '' : 's'} today`;
+}
+
+function setPomodoro(mins, mode) {
+  clearInterval(pomo.timer);
+  pomo = { total: mins * 60, left: mins * 60, mode, running: false, timer: null };
+  document.getElementById('pomo-note').textContent = mode === 'BREAK'
+    ? 'Break sprint — hydrate & relax your shoulders.'
+    : 'Focus sprint ready — hit Start to lock in.';
+  renderPomodoro();
+}
+
+function togglePomodoro() {
+  if (pomo.running) {
+    clearInterval(pomo.timer);
+    pomo.running = false;
+    renderPomodoro();
+    return;
+  }
+  if (pomo.left <= 0) pomo.left = pomo.total;
+  pomo.running = true;
+  renderPomodoro();
+
+  pomo.timer = setInterval(() => {
+    pomo.left--;
+    if (pomo.left <= 0) {
+      pomo.left = 0;
+      pomo.running = false;
+      clearInterval(pomo.timer);
+      playChime();
+      if (pomo.mode !== 'BREAK') {
+        const st = loadDailyState();
+        st.pomo = (st.pomo || 0) + 1;
+        saveDailyState(st);
+        document.getElementById('pomo-note').textContent = '✅ Sprint complete! Sip water & take a 5m break.';
+      } else {
+        document.getElementById('pomo-note').textContent = '⚡ Break over — ready for your next sprint!';
+      }
+    }
+    renderPomodoro();
+  }, 1000);
+}
+
+function resetPomodoro() {
+  clearInterval(pomo.timer);
+  pomo.running = false;
+  pomo.left = pomo.total;
+  renderPomodoro();
 }
 
 // ================= HEALTH SYNC + LOCAL WATCH METRICS =================
@@ -194,7 +250,7 @@ function renderCoros() {
   document.getElementById('c-note').textContent = c.note || 'Tap Edit to set';
   document.getElementById('health-last-sync').textContent = h.syncedAt
     ? `Health synced ${h.syncedAt} • Watch local`
-    : 'Apple Health + Local Watch';
+    : 'COROS + Intervals.icu';
 }
 
 function toggleCorosEdit() {
@@ -232,7 +288,6 @@ async function loadVitals() {
     const isDischarging = v.batt_status === 'Discharging';
     const tempColor = v.temp_c >= 80 ? 'text-rose-400' : v.temp_c >= 65 ? 'text-amber-400' : 'text-emerald-400';
 
-    // Header pill
     const pill = document.getElementById('header-node-pill');
     const dot = document.getElementById('header-node-dot');
     const pillTxt = document.getElementById('header-node-text');
@@ -246,7 +301,6 @@ async function loadVitals() {
       pillTxt.textContent = `zenocore • ${v.temp_c}°C`;
     }
 
-    // Home card
     document.getElementById('vital-cpu').textContent = `CPU ${v.cpu_pct}%`;
     const tEl = document.getElementById('vital-temp');
     tEl.textContent = `${v.temp_c}°C`;
@@ -254,7 +308,6 @@ async function loadVitals() {
     document.getElementById('vital-ram').textContent = `${v.ram_pct}%`;
     document.getElementById('vital-ups').textContent = `${v.batt_pct}% • ${isDischarging ? 'BATT' : 'AC'}`;
 
-    // Ops page
     document.getElementById('ops-uptime').textContent = `zenocore • Up ${v.uptime} • ${v.updated_at}`;
     document.getElementById('ops-ram').textContent = `RAM ${v.ram_pct}% (${v.ram_used_gb}/${v.ram_total_gb}G)`;
     document.getElementById('ops-nvme').textContent = `NVMe ${v.nvme_used} / ${v.nvme_total} (${v.nvme_pct}%)`;
@@ -365,7 +418,6 @@ async function loadWeather() {
 }
 
 // ================= GITHUB HEATMAP =================
-// ================= GITHUB HEATMAP =================
 async function loadGitHub(force = false) {
   const colors = ['#1E293B', '#064E3B', '#047857', '#10B981', '#34D399'];
   const monthNames = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
@@ -381,7 +433,6 @@ async function loadGitHub(force = false) {
       lastM = mStr;
     }
 
-    // Calculate today's commits & active streak
     const todayCount = days[days.length - 1]?.count || 0;
     let streak = 0;
     for (let i = days.length - 1; i >= 0; i--) {
@@ -452,7 +503,7 @@ async function loadGitHub(force = false) {
   }
 }
 
-// ================= MEMOS + #hud-health PARSER =================
+// ================= SECOND BRAIN RENDERER + ASK ERI =================
 function timeAgo(ts) {
   if (!ts) return '';
   const diff = Math.floor((Date.now() - new Date(ts).getTime()) / 60000);
@@ -461,45 +512,141 @@ function timeAgo(ts) {
   return `${Math.floor(diff / 1440)}d ago`;
 }
 
+function formatMemoHtml(text) {
+  return escapeHtml(text)
+    .replace(/(^|\s)(#[a-zA-Z0-9_-]+)/g, '$1<span class="px-1.5 py-0.5 rounded bg-sky-500/15 text-icecyan text-[11px] font-medium">$2</span>')
+    .replace(/(^|\n)(Next:.*)/g, '$1<span class="text-emerald-400 font-medium">$2</span>');
+}
+
+function renderGoalsHtml(text) {
+  return escapeHtml(text).split('\n').map(line => {
+    const t = line.trim();
+    if (!t) return '';
+    if (t.startsWith('## ')) return `<div class="text-xs font-bold text-emerald-400 uppercase tracking-wider pt-2">${t.slice(3)}</div>`;
+    if (t.startsWith('# ')) return `<div class="text-sm font-bold text-white">${t.slice(2)}</div>`;
+    if (t.startsWith('- ') || /^\d+\.\s/.test(t)) {
+      return `<div class="flex items-start gap-1.5 pl-1"><span class="text-icecyan">•</span><span>${formatMemoHtml(t.replace(/^-\s*/, ''))}</span></div>`;
+    }
+    return `<div class="text-slate-300">${formatMemoHtml(t)}</div>`;
+  }).join('');
+}
+
+function setBrainFilter(tag) {
+  activeBrainTag = tag;
+  document.querySelectorAll('.filter-pill').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.tag === tag);
+  });
+  renderBrain();
+}
+
+function renderBrain() {
+  const goalsMemo = cachedMemos.find(m => /#(goals|roadmap)\b/i.test(m.content || ''));
+  document.getElementById('goals-spotlight').innerHTML = goalsMemo
+    ? renderGoalsHtml(goalsMemo.content)
+    : `<div class="text-slate-400">No #goals note yet — send one to Eri!</div>`;
+
+  const feedList = cachedMemos.filter(m => {
+    if (goalsMemo && m.name === goalsMemo.name) return false;
+    if (activeBrainTag === 'all') return true;
+    return (m.content || '').toLowerCase().includes(activeBrainTag);
+  });
+
+  document.getElementById('memos-feed').innerHTML = feedList.length
+    ? feedList.map(m => `
+      <div class="bento-card p-3.5 flex flex-col gap-1.5">
+        <p class="text-sm text-slate-100 whitespace-pre-line leading-snug">${formatMemoHtml(m.content)}</p>
+        <div class="text-[11px] text-slate-500">${timeAgo(m.createTime || m.displayTime)}</div>
+      </div>`).join('')
+    : `<div class="bento-card p-4 text-sm text-slate-400">No memos match ${escapeHtml(activeBrainTag)}.</div>`;
+}
+
 async function loadMemos() {
   try {
-    const res = await fetch('/api/memos?pageSize=25', { cache: 'no-store' });
+    const res = await fetch('/api/memos?pageSize=30', { cache: 'no-store' });
     if (!res.ok) throw new Error(res.status);
     const data = await res.json();
     const list = Array.isArray(data) ? data : (data.memos || []);
 
-    // Extract latest #hud-health sync payload
     const healthMemo = list.find(m => (m.content || '').trim().toLowerCase().startsWith('#hud-health'));
     if (healthMemo) {
       try {
         const jsonPart = healthMemo.content.replace(/^#hud-health\s*/i, '').trim();
-        const parsed = JSON.parse(jsonPart);
-        syncedHealth = { ...parsed, syncedAt: timeAgo(healthMemo.createTime || healthMemo.displayTime) };
+        syncedHealth = { ...JSON.parse(jsonPart), syncedAt: timeAgo(healthMemo.createTime || healthMemo.displayTime) };
         renderCoros();
       } catch {}
     }
 
-    // Filter out #hud-health from visible Second Brain feed
-    const visible = list.filter(m => !(m.content || '').trim().toLowerCase().startsWith('#hud-health'));
+    // Filter out #hud-health and blank tag-only stub memos
+    cachedMemos = list.filter(m => {
+      const txt = (m.content || '').trim();
+      if (!txt || txt.toLowerCase().startsWith('#hud-health')) return false;
+      const bodyWithoutTags = txt.replace(/#[a-zA-Z0-9_-]+/g, '').trim();
+      return bodyWithoutTags.length > 0;
+    });
 
-    if (!visible.length) {
-      document.getElementById('home-memo-text').textContent = 'No memos yet — send one via Quick Memo!';
-      document.getElementById('memos-feed').innerHTML = `<div class="bento-card p-4 text-sm text-slate-400">No memos yet.</div>`;
-      return;
+    const latest = cachedMemos.find(m => !/#(goals|roadmap)\b/i.test(m.content)) || cachedMemos[0];
+    if (latest) {
+      document.getElementById('home-memo-text').textContent = latest.content.replace(/#{1,3}\s/g, '').replace(/\n/g, ' ');
+      document.getElementById('home-memo-time').textContent = timeAgo(latest.createTime || latest.displayTime);
+    } else {
+      document.getElementById('home-memo-text').textContent = 'No memos yet — ask Eri or use Quick Memo!';
     }
 
-    const latest = visible[0];
-    document.getElementById('home-memo-text').textContent = (latest.content || '').replace(/\n/g, ' ');
-    document.getElementById('home-memo-time').textContent = timeAgo(latest.createTime || latest.displayTime);
-
-    document.getElementById('memos-feed').innerHTML = visible.map(m => `
-      <div class="bento-card p-4 flex flex-col justify-between gap-2">
-        <p class="text-sm text-slate-100 whitespace-pre-line leading-relaxed">${escapeHtml(m.content)}</p>
-        <div class="text-[11px] text-slate-500">${timeAgo(m.createTime || m.displayTime)}</div>
-      </div>`).join('');
+    renderBrain();
   } catch {
     document.getElementById('home-memo-text').textContent = 'Memos unreachable (check :5230)';
   }
+}
+
+async function sendToEri(e) {
+  e.preventDefault();
+  const input = document.getElementById('eri-input');
+  const btn = document.getElementById('eri-send-btn');
+  const text = input.value.trim();
+  if (!text) return;
+
+  btn.disabled = true;
+  btn.textContent = '...';
+
+  try {
+    const res = await fetch('/api/eri', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ idea: text })
+    });
+    if (!res.ok) throw new Error(res.status);
+    const data = await res.json();
+
+    const box = document.getElementById('eri-reply-box');
+    const badge = document.getElementById('eri-reply-badge');
+    const reply = document.getElementById('eri-reply-text');
+
+    if (data.type === 'answer') {
+      badge.textContent = '✨ Eri Answer';
+      reply.textContent = data.reply || 'No reply.';
+    } else if (data.type === 'reminder') {
+      badge.textContent = '⏰ Reminder Armed';
+      reply.textContent = `Scheduled "${data.task}" in ${data.delay_minutes} minute(s) (pings Discord #reminders).`;
+    } else {
+      badge.textContent = '💡 Saved to Memos';
+      reply.textContent = `${data.title || 'Note'} saved to your Second Brain & #ideas.`;
+      loadMemos();
+    }
+
+    box.classList.remove('hidden');
+    input.value = '';
+  } catch {
+    document.getElementById('eri-reply-badge').textContent = '⚠️ Error';
+    document.getElementById('eri-reply-text').textContent = 'Could not reach Eri Core v2 (check n8n).';
+    document.getElementById('eri-reply-box').classList.remove('hidden');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Send';
+  }
+}
+
+function closeEriReply() {
+  document.getElementById('eri-reply-box').classList.add('hidden');
 }
 
 // ================= NETWORK PING & OPS LINKS =================
@@ -520,14 +667,13 @@ function renderOpsLinks() {
   const host = window.location.hostname;
   const isHttps = window.location.protocol === 'https:';
   const proto = isHttps ? 'https:' : 'http:';
-  const n8nPort = isHttps ? '8443' : '5678';
 
   const services = [
     { name: 'Proxmox', icon: '⚡', url: `https://${host}:8006`, sub: 'Hypervisor' },
-    { name: 'Uptime Kuma', icon: '🟢', url: `${proto}//${host}:3001`, sub: 'Monitors' },
-    { name: 'Memos', icon: '🧠', url: `${proto}//${host}:5230`, sub: 'Second Brain' },
-    { name: 'n8n', icon: '🔁', url: `${proto}//${host}:${n8nPort}`, sub: 'Automations' },
-    { name: 'Glance', icon: '📰', url: `${proto}//${host}:8080`, sub: 'Feeds' }
+    { name: 'Uptime Kuma', icon: '🟢', url: `${proto}//${host}:${isHttps ? 8446 : 3001}`, sub: 'Monitors' },
+    { name: 'Memos', icon: '🧠', url: `${proto}//${host}:${isHttps ? 8445 : 5230}`, sub: 'Second Brain' },
+    { name: 'n8n', icon: '🔁', url: `${proto}//${host}:${isHttps ? 8443 : 5678}`, sub: 'Automations' },
+    { name: 'Glance', icon: '📰', url: `${proto}//${host}:${isHttps ? 8447 : 8080}`, sub: 'Feeds' }
   ];
 
   document.getElementById('ops-links').innerHTML = services.map(s => `
@@ -541,7 +687,7 @@ function renderOpsLinks() {
 // ================= INIT =================
 updateClock();
 renderWater();
-renderHabits();
+renderPomodoro();
 renderWorkout();
 renderCoros();
 renderOpsLinks();

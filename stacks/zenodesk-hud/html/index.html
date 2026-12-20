@@ -21,6 +21,7 @@
   </script>
   <style>
     * { -webkit-tap-highlight-color: transparent; user-select: none; }
+    input, textarea { user-select: text; }
     body { background-color: #0B0F14; color: #F1F5F9; font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif; }
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
@@ -35,6 +36,11 @@
       color: #10B981;
       border-color: rgba(16, 185, 129, 0.45);
       box-shadow: 0 0 14px rgba(16, 185, 129, 0.2);
+    }
+    .filter-pill.active {
+      background: rgba(56, 189, 248, 0.18);
+      color: #38BDF8;
+      border-color: rgba(56, 189, 248, 0.45);
     }
     .gh-grid {
       display: grid;
@@ -187,7 +193,7 @@
           <p id="home-memo-text" class="text-base text-slate-100 line-clamp-2 leading-snug mt-1">Loading Memos...</p>
           <div class="flex items-center justify-between text-xs text-slate-400 mt-1">
             <span id="home-hydration-mini">💧 Water: 0.00L / 3.5L</span>
-            <span class="text-icecyan">Tap to view all →</span>
+            <span class="text-icecyan">Ask Eri or view all →</span>
           </div>
         </div>
       </div>
@@ -201,15 +207,12 @@
         <span class="text-xs text-emerald-400 bg-emerald-500/10 px-2.5 py-1 rounded-full border border-emerald-500/20">Weekly Backups: Sun 03:00</span>
       </div>
 
-      <!-- Quick Links -->
       <div id="ops-links" class="grid grid-cols-5 gap-3 shrink-0"></div>
 
-      <!-- Live Uptime Kuma Strip -->
       <div id="kuma-monitors" class="grid grid-cols-3 gap-3 shrink-0">
         <div class="bento-card p-3 text-xs text-slate-400">Loading Uptime Kuma...</div>
       </div>
 
-      <!-- Live Host Telemetry -->
       <div class="grid grid-cols-3 gap-3 flex-1 min-h-0">
         <div class="bento-card p-4 flex flex-col justify-between">
           <div class="text-xs font-semibold uppercase tracking-wider text-slate-400">Compute & NVMe</div>
@@ -240,38 +243,65 @@
       </div>
     </section>
 
-    <!-- ==================== PAGE 3: HEALTH & HABITS ==================== -->
+    <!-- ==================== PAGE 3: FOCUS & HEALTH ==================== -->
     <section data-page="2" class="w-full shrink-0 h-full snap-start grid grid-cols-12 gap-3 px-1">
       <div class="col-span-7 min-w-0 flex flex-col gap-3 min-h-0">
-        <div class="bento-card p-4">
+        <!-- Hydration -->
+        <div class="bento-card p-4 shrink-0">
           <div class="flex justify-between items-center mb-2">
             <span class="text-sm font-bold text-icecyan">💧 Daily Hydration</span>
             <span id="water-val" class="text-lg font-bold text-white">0.00L / 3.50L</span>
           </div>
-          <div class="w-full h-3 bg-slate-800 rounded-full overflow-hidden mb-3">
+          <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden mb-2.5">
             <div id="water-bar" class="h-full bg-gradient-to-r from-sky-500 to-emerald-400 transition-all duration-300" style="width:0%"></div>
           </div>
           <div class="grid grid-cols-3 gap-2">
-            <button onclick="addWater(0.25)" class="py-2 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/30 text-sky-300 font-semibold text-sm active:scale-95 transition">+250 ml</button>
-            <button onclick="addWater(0.5)" class="py-2 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 font-semibold text-sm active:scale-95 transition">+500 ml</button>
-            <button onclick="resetWater()" class="py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-white/10 text-slate-400 font-medium text-sm active:scale-95 transition">Reset</button>
+            <button onclick="addWater(0.25)" class="py-1.5 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/30 text-sky-300 font-semibold text-sm active:scale-95 transition">+250 ml</button>
+            <button onclick="addWater(0.5)" class="py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 font-semibold text-sm active:scale-95 transition">+500 ml</button>
+            <button onclick="resetWater()" class="py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-white/10 text-slate-400 font-medium text-sm active:scale-95 transition">Reset</button>
           </div>
         </div>
 
-        <div class="bento-card p-4 flex-1 flex flex-col justify-between">
-          <div class="flex justify-between items-center mb-2">
-            <span class="text-sm font-bold text-white">Daily Protocol</span>
-            <span class="text-xs text-slate-400">Auto-resets daily</span>
+        <!-- Desk Pomodoro Timer -->
+        <div class="bento-card p-4 flex-1 flex flex-col justify-between min-h-0">
+          <div class="flex justify-between items-center">
+            <div class="flex items-center gap-2">
+              <span class="text-sm font-bold text-white">⏱️ Desk Focus</span>
+              <span id="pomo-mode" class="text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-400">READY</span>
+            </div>
+            <span id="pomo-sessions" class="text-xs text-slate-400">0 sessions today</span>
           </div>
-          <div id="habits-list" class="grid grid-cols-2 gap-2.5 flex-1"></div>
+
+          <div class="flex items-center justify-between gap-4 my-1">
+            <div id="pomo-time" class="text-5xl font-bold font-mono tracking-tight text-white">25:00</div>
+            <div class="flex flex-col gap-2 flex-1 max-w-xs">
+              <div class="grid grid-cols-3 gap-1.5">
+                <button onclick="setPomodoro(25, 'FOCUS')" class="py-1.5 rounded-lg bg-slate-800/80 hover:bg-slate-700 border border-white/10 text-xs font-semibold text-slate-200 active:scale-95">25m</button>
+                <button onclick="setPomodoro(50, 'DEEP')" class="py-1.5 rounded-lg bg-slate-800/80 hover:bg-slate-700 border border-white/10 text-xs font-semibold text-slate-200 active:scale-95">50m</button>
+                <button onclick="setPomodoro(5, 'BREAK')" class="py-1.5 rounded-lg bg-slate-800/80 hover:bg-slate-700 border border-white/10 text-xs font-semibold text-icecyan active:scale-95">5m Break</button>
+              </div>
+              <div class="grid grid-cols-2 gap-2">
+                <button id="pomo-toggle" onclick="togglePomodoro()" class="py-2 rounded-lg bg-emerald-500 text-slate-950 font-bold text-sm active:scale-95 transition">Start</button>
+                <button onclick="resetPomodoro()" class="py-2 rounded-lg bg-slate-800 border border-white/10 text-slate-300 font-semibold text-sm active:scale-95 transition">Reset</button>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden mb-1.5">
+              <div id="pomo-bar" class="h-full bg-gradient-to-r from-emerald-500 to-sky-400 transition-all duration-500" style="width:0%"></div>
+            </div>
+            <div id="pomo-note" class="text-xs text-slate-400">Pick a sprint — chimes softly when done (drink water & relax shoulders).</div>
+          </div>
         </div>
       </div>
 
+      <!-- Health & Watch -->
       <div class="col-span-5 min-w-0 bento-card p-4 flex flex-col justify-between">
         <div class="flex justify-between items-center">
           <div>
             <div class="text-sm font-bold text-emerald-400">Health & Watch</div>
-            <div id="health-last-sync" class="text-xs text-slate-400">Apple Health + Local Watch</div>
+            <div id="health-last-sync" class="text-xs text-slate-400">COROS + Intervals.icu</div>
           </div>
           <button onclick="toggleCorosEdit()" class="px-3 py-1 rounded-lg bg-white/5 border border-white/10 text-xs text-icecyan font-semibold">Edit</button>
         </div>
@@ -282,7 +312,7 @@
             <span id="c-rhr" class="text-xl font-bold text-white mt-0.5">--</span>
           </div>
           <div class="bg-slate-900/70 rounded-xl p-2.5 border border-white/5 flex flex-col justify-center">
-            <span class="text-[11px] text-slate-400">Steps (Health)</span>
+            <span class="text-[11px] text-slate-400">Steps (Watch)</span>
             <span id="c-steps" class="text-xl font-bold text-emerald-400 mt-0.5">--</span>
           </div>
           <div class="bg-slate-900/70 rounded-xl p-2.5 border border-white/5 flex flex-col justify-center">
@@ -294,7 +324,7 @@
             <span id="c-kcal" class="text-xl font-bold text-white mt-0.5">--</span>
           </div>
           <div class="bg-slate-900/70 rounded-xl p-2.5 border border-white/5 flex flex-col justify-center">
-            <span class="text-[11px] text-slate-400">HRV (Watch)</span>
+            <span class="text-[11px] text-slate-400">HRV (rMSSD)</span>
             <span id="c-hrv" class="text-xl font-bold text-emerald-400 mt-0.5">--</span>
           </div>
           <div class="bg-slate-900/70 rounded-xl p-2.5 border border-white/5 flex flex-col justify-center">
@@ -320,14 +350,52 @@
       </div>
     </section>
 
-    <!-- ==================== PAGE 4: SECOND BRAIN (MEMOS) ==================== -->
-    <section data-page="3" class="w-full shrink-0 h-full snap-start flex flex-col gap-3 px-1">
-      <div class="flex items-center justify-between px-1 shrink-0">
-        <h2 class="text-lg font-bold text-white">Second Brain <span class="text-xs font-normal text-slate-400 ml-2">Live from Memos</span></h2>
-        <button onclick="loadMemos()" class="px-3 py-1 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 text-xs font-semibold active:scale-95">↻ Refresh</button>
+    <!-- ==================== PAGE 4: ERI & SECOND BRAIN ==================== -->
+    <section data-page="3" class="w-full shrink-0 h-full snap-start flex flex-col gap-2.5 px-1">
+      <!-- Ask Eri Bar -->
+      <form id="eri-form" onsubmit="sendToEri(event)" class="bento-card p-2.5 flex items-center gap-2 shrink-0">
+        <span class="text-sm font-bold text-emerald-400 pl-1 shrink-0">✨ Eri</span>
+        <input id="eri-input" type="text" placeholder="Ask Eri about your goals, capture an idea, or set a reminder..." class="flex-1 bg-slate-900/80 border border-white/10 rounded-lg px-3 py-2 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500/50" />
+        <button id="eri-send-btn" type="submit" class="px-4 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs active:scale-95 transition shrink-0">Send</button>
+        <button type="button" onclick="loadMemos()" title="Refresh Memos" class="px-2.5 py-2 rounded-lg bg-white/5 border border-white/10 text-slate-300 text-xs active:scale-95 shrink-0">↻</button>
+      </form>
+
+      <!-- Eri Inline Reply -->
+      <div id="eri-reply-box" class="hidden bento-card p-3 border-emerald-500/30 bg-emerald-950/20 flex items-start justify-between gap-3 shrink-0">
+        <div class="space-y-0.5 min-w-0">
+          <span id="eri-reply-badge" class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300">Eri</span>
+          <p id="eri-reply-text" class="text-sm text-slate-100 whitespace-pre-line leading-snug"></p>
+        </div>
+        <button onclick="closeEriReply()" class="text-slate-400 hover:text-white text-xs px-1.5 shrink-0">✕</button>
       </div>
-      <div id="memos-feed" class="grid grid-cols-2 gap-3 overflow-y-auto no-scrollbar flex-1 min-h-0 pb-2">
-        <div class="bento-card p-4 text-sm text-slate-400">Loading memos...</div>
+
+      <!-- Split View: #goals Spotlight + Tag-Filtered Feed -->
+      <div class="grid grid-cols-12 gap-3 flex-1 min-h-0">
+        <!-- Left: #goals Spotlight -->
+        <div class="col-span-5 min-w-0 bento-card p-4 flex flex-col min-h-0">
+          <div class="flex items-center justify-between pb-2 border-b border-white/10 shrink-0">
+            <span class="text-xs font-bold uppercase tracking-wider text-icecyan">🎯 Master Plan Spotlight</span>
+            <span class="text-[10px] text-slate-500">#goals</span>
+          </div>
+          <div id="goals-spotlight" class="flex-1 overflow-y-auto no-scrollbar pt-2.5 space-y-1.5 text-xs text-slate-200 leading-relaxed">
+            <div class="text-slate-400">Loading #goals...</div>
+          </div>
+        </div>
+
+        <!-- Right: Filtered Notes Feed -->
+        <div class="col-span-7 min-w-0 flex flex-col gap-2 min-h-0">
+          <div id="brain-filters" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar shrink-0">
+            <button onclick="setBrainFilter('all')" data-tag="all" class="filter-pill active px-3 py-1 rounded-full border border-white/10 text-xs text-slate-300 font-medium">All</button>
+            <button onclick="setBrainFilter('#idea')" data-tag="#idea" class="filter-pill px-3 py-1 rounded-full border border-white/10 text-xs text-slate-300 font-medium">#idea</button>
+            <button onclick="setBrainFilter('#homelab')" data-tag="#homelab" class="filter-pill px-3 py-1 rounded-full border border-white/10 text-xs text-slate-300 font-medium">#homelab</button>
+            <button onclick="setBrainFilter('#ojt')" data-tag="#ojt" class="filter-pill px-3 py-1 rounded-full border border-white/10 text-xs text-slate-300 font-medium">#ojt</button>
+            <button onclick="setBrainFilter('#fitness')" data-tag="#fitness" class="filter-pill px-3 py-1 rounded-full border border-white/10 text-xs text-slate-300 font-medium">#fitness</button>
+            <button onclick="setBrainFilter('#todo')" data-tag="#todo" class="filter-pill px-3 py-1 rounded-full border border-white/10 text-xs text-slate-300 font-medium">#todo</button>
+          </div>
+          <div id="memos-feed" class="flex-1 overflow-y-auto no-scrollbar space-y-2.5 pr-0.5 min-h-0 pb-1">
+            <div class="bento-card p-4 text-sm text-slate-400">Loading memos...</div>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -343,7 +411,7 @@
         <span>🖥️</span><span>Ops</span>
       </button>
       <button onclick="goToPage(2)" data-dock="2" class="dock-btn flex items-center gap-2 px-4 py-2 rounded-xl border border-transparent text-slate-400 text-sm font-medium transition">
-        <span>🏃</span><span>Health</span>
+        <span>⚡</span><span>Focus</span>
       </button>
       <button onclick="goToPage(3)" data-dock="3" class="dock-btn flex items-center gap-2 px-4 py-2 rounded-xl border border-transparent text-slate-400 text-sm font-medium transition">
         <span>🧠</span><span>Brain</span>
