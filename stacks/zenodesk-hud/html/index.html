@@ -49,6 +49,12 @@
       gap: 3px;
     }
     .gh-cell { width: 10px; height: 10px; border-radius: 2px; }
+    @keyframes eriPulse {
+      0%, 100% { transform: scale(0.95); opacity: 0.7; }
+      50% { transform: scale(1.08); opacity: 1; }
+    }
+    .eri-ring { animation: eriPulse 2s ease-in-out infinite; }
+    .eri-ring-fast { animation: eriPulse 0.9s ease-in-out infinite; }
   </style>
 </head>
 <body class="h-screen w-screen overflow-hidden flex flex-col justify-between p-4 pb-3 gap-3">
@@ -73,8 +79,6 @@
 
     <!-- ==================== PAGE 1: HOME BENTO ==================== -->
     <section data-page="0" class="w-full shrink-0 h-full snap-start grid grid-rows-3 gap-3 px-1">
-
-      <!-- ROW 1: DAY/WORKOUT PROGRESS + HEALTH READINESS -->
       <div class="grid grid-cols-12 gap-3 min-h-0">
         <div class="col-span-6 min-w-0 bento-card p-4 flex flex-col justify-between">
           <div class="grid grid-cols-2 gap-4 h-full items-center">
@@ -130,7 +134,6 @@
         </div>
       </div>
 
-      <!-- ROW 2: PING + LIVE VITALS + GITHUB HEATMAP -->
       <div class="grid grid-cols-12 gap-3 min-h-0">
         <div class="col-span-2 min-w-0 bento-card p-4 flex flex-col justify-between">
           <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Network</span>
@@ -165,7 +168,6 @@
         </div>
       </div>
 
-      <!-- ROW 3: WEATHER + LATEST MEMO -->
       <div class="grid grid-cols-12 gap-3 min-h-0">
         <div onclick="toggleSettings()" class="col-span-5 min-w-0 bento-card p-4 flex items-center justify-between cursor-pointer">
           <div class="flex items-center gap-4">
@@ -197,14 +199,13 @@
           </div>
         </div>
       </div>
-
     </section>
 
-    <!-- ==================== PAGE 2: HOMELAB OPS ==================== -->
+    <!-- ==================== PAGE 2: HOMELAB OPS (VISUAL GAUGES) ==================== -->
     <section data-page="1" class="w-full shrink-0 h-full snap-start flex flex-col gap-3 px-1">
       <div class="flex items-center justify-between px-1 shrink-0">
         <h2 class="text-lg font-bold text-white">Homelab Ops <span id="ops-uptime" class="text-xs font-normal text-slate-400 ml-2">zenocore • loading...</span></h2>
-        <span class="text-xs text-emerald-400 bg-emerald-500/10 px-2.5 py-1 rounded-full border border-emerald-500/20">Weekly Backups: Sun 03:00</span>
+        <span class="text-xs text-emerald-400 bg-emerald-500/10 px-2.5 py-1 rounded-full border border-emerald-500/20">Backups: Sun 03:00 • zstd</span>
       </div>
 
       <div id="ops-links" class="grid grid-cols-5 gap-3 shrink-0"></div>
@@ -213,32 +214,71 @@
         <div class="bento-card p-3 text-xs text-slate-400">Loading Uptime Kuma...</div>
       </div>
 
-      <div class="grid grid-cols-3 gap-3 flex-1 min-h-0">
-        <div class="bento-card p-4 flex flex-col justify-between">
-          <div class="text-xs font-semibold uppercase tracking-wider text-slate-400">Compute & NVMe</div>
-          <div>
-            <div id="ops-ram" class="text-2xl font-bold text-white">RAM --%</div>
-            <div id="ops-nvme" class="text-xs text-slate-400 mt-1">NVMe -- / --</div>
+      <!-- 4 Visual Donut Gauges -->
+      <div class="grid grid-cols-4 gap-3 flex-1 min-h-0">
+        <!-- CPU & Temp -->
+        <div class="bento-card p-4 flex flex-col items-center justify-between">
+          <div class="flex w-full justify-between items-center text-xs font-semibold uppercase tracking-wider text-slate-400">
+            <span>CPU</span><span id="ops-temp-badge" class="text-emerald-400">--°C</span>
           </div>
-          <div id="ops-cpu" class="text-xs text-emerald-400">CPU Load: --%</div>
+          <div class="relative w-24 h-24 flex items-center justify-center">
+            <svg class="w-24 h-24 -rotate-90" viewBox="0 0 100 100">
+              <circle cx="50" cy="50" r="40" stroke="#1E293B" stroke-width="10" fill="none" />
+              <circle id="gauge-cpu" cx="50" cy="50" r="40" stroke="#38BDF8" stroke-width="10" stroke-linecap="round" fill="none" stroke-dasharray="251.2" stroke-dashoffset="251.2" class="transition-all duration-700" />
+            </svg>
+            <span id="ops-cpu-pct" class="absolute text-xl font-bold text-white">--%</span>
+          </div>
+          <div class="text-[11px] text-slate-400">Intel i3-8130U • 4T</div>
         </div>
 
-        <div class="bento-card p-4 flex flex-col justify-between">
-          <div class="text-xs font-semibold uppercase tracking-wider text-slate-400">Archive Storage</div>
-          <div>
-            <div id="ops-hdd" class="text-2xl font-bold text-icecyan">1 TB HDD</div>
-            <div id="ops-hdd-sub" class="text-xs text-slate-400 mt-1">storage-1tb • is_mountpoint=1</div>
+        <!-- RAM -->
+        <div class="bento-card p-4 flex flex-col items-center justify-between">
+          <div class="flex w-full justify-between items-center text-xs font-semibold uppercase tracking-wider text-slate-400">
+            <span>Memory</span><span class="text-icecyan">DDR4</span>
           </div>
-          <div class="text-xs text-slate-300">Keep 4 weekly • 2 monthly (zstd)</div>
+          <div class="relative w-24 h-24 flex items-center justify-center">
+            <svg class="w-24 h-24 -rotate-90" viewBox="0 0 100 100">
+              <circle cx="50" cy="50" r="40" stroke="#1E293B" stroke-width="10" fill="none" />
+              <circle id="gauge-ram" cx="50" cy="50" r="40" stroke="#10B981" stroke-width="10" stroke-linecap="round" fill="none" stroke-dasharray="251.2" stroke-dashoffset="251.2" class="transition-all duration-700" />
+            </svg>
+            <span id="ops-ram-pct" class="absolute text-xl font-bold text-white">--%</span>
+          </div>
+          <div id="ops-ram-sub" class="text-[11px] text-slate-400">-- / -- GB</div>
         </div>
 
-        <div class="bento-card p-4 flex flex-col justify-between">
-          <div class="text-xs font-semibold uppercase tracking-wider text-slate-400">Power & Thermals</div>
-          <div>
-            <div id="ops-batt" class="text-2xl font-bold text-emerald-400">UPS --%</div>
-            <div id="ops-temp" class="text-xs text-slate-400 mt-1">CPU Temp: --°C</div>
+        <!-- Storage (NVMe + 1TB HDD) -->
+        <div class="bento-card p-4 flex flex-col items-center justify-between">
+          <div class="flex w-full justify-between items-center text-xs font-semibold uppercase tracking-wider text-slate-400">
+            <span>NVMe</span><span id="ops-nvme-sub" class="text-slate-300">-- / --</span>
           </div>
-          <div class="text-xs text-slate-300">Battery Guard v2 (≤ 15% shutdown)</div>
+          <div class="relative w-24 h-24 flex items-center justify-center">
+            <svg class="w-24 h-24 -rotate-90" viewBox="0 0 100 100">
+              <circle cx="50" cy="50" r="40" stroke="#1E293B" stroke-width="10" fill="none" />
+              <circle id="gauge-nvme" cx="50" cy="50" r="40" stroke="#A78BFA" stroke-width="10" stroke-linecap="round" fill="none" stroke-dasharray="251.2" stroke-dashoffset="251.2" class="transition-all duration-700" />
+            </svg>
+            <span id="ops-nvme-pct" class="absolute text-xl font-bold text-white">--%</span>
+          </div>
+          <div class="w-full space-y-1">
+            <div class="flex justify-between text-[10px] text-slate-400"><span>1TB HDD</span><span id="ops-hdd-sub">-- / --</span></div>
+            <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
+              <div id="ops-hdd-bar" class="h-full bg-icecyan rounded-full" style="width:1%"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- UPS Battery -->
+        <div class="bento-card p-4 flex flex-col items-center justify-between">
+          <div class="flex w-full justify-between items-center text-xs font-semibold uppercase tracking-wider text-slate-400">
+            <span>UPS</span><span class="text-emerald-400">Guard v2</span>
+          </div>
+          <div class="relative w-24 h-24 flex items-center justify-center">
+            <svg class="w-24 h-24 -rotate-90" viewBox="0 0 100 100">
+              <circle cx="50" cy="50" r="40" stroke="#1E293B" stroke-width="10" fill="none" />
+              <circle id="gauge-ups" cx="50" cy="50" r="40" stroke="#10B981" stroke-width="10" stroke-linecap="round" fill="none" stroke-dasharray="251.2" stroke-dashoffset="251.2" class="transition-all duration-700" />
+            </svg>
+            <span id="ops-ups-pct" class="absolute text-xl font-bold text-white">--%</span>
+          </div>
+          <div id="ops-ups-sub" class="text-[11px] text-slate-400">AC Online • ≤15% cut</div>
         </div>
       </div>
     </section>
@@ -246,7 +286,6 @@
     <!-- ==================== PAGE 3: FOCUS & HEALTH ==================== -->
     <section data-page="2" class="w-full shrink-0 h-full snap-start grid grid-cols-12 gap-3 px-1">
       <div class="col-span-7 min-w-0 flex flex-col gap-3 min-h-0">
-        <!-- Hydration -->
         <div class="bento-card p-4 shrink-0">
           <div class="flex justify-between items-center mb-2">
             <span class="text-sm font-bold text-icecyan">💧 Daily Hydration</span>
@@ -262,7 +301,6 @@
           </div>
         </div>
 
-        <!-- Desk Pomodoro Timer -->
         <div class="bento-card p-4 flex-1 flex flex-col justify-between min-h-0">
           <div class="flex justify-between items-center">
             <div class="flex items-center gap-2">
@@ -296,7 +334,6 @@
         </div>
       </div>
 
-      <!-- Health & Watch -->
       <div class="col-span-5 min-w-0 bento-card p-4 flex flex-col justify-between">
         <div class="flex justify-between items-center">
           <div>
@@ -352,7 +389,6 @@
 
     <!-- ==================== PAGE 4: ERI & SECOND BRAIN ==================== -->
     <section data-page="3" class="w-full shrink-0 h-full snap-start flex flex-col gap-2.5 px-1">
-      <!-- Ask Eri Bar -->
       <form id="eri-form" onsubmit="sendToEri(event)" class="bento-card p-2.5 flex items-center gap-2 shrink-0">
         <span class="text-sm font-bold text-emerald-400 pl-1 shrink-0">✨ Eri</span>
         <input id="eri-input" type="text" placeholder="Ask Eri about your goals, capture an idea, or set a reminder..." class="flex-1 bg-slate-900/80 border border-white/10 rounded-lg px-3 py-2 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500/50" />
@@ -360,18 +396,7 @@
         <button type="button" onclick="loadMemos()" title="Refresh Memos" class="px-2.5 py-2 rounded-lg bg-white/5 border border-white/10 text-slate-300 text-xs active:scale-95 shrink-0">↻</button>
       </form>
 
-      <!-- Eri Inline Reply -->
-      <div id="eri-reply-box" class="hidden bento-card p-3 border-emerald-500/30 bg-emerald-950/20 flex items-start justify-between gap-3 shrink-0">
-        <div class="space-y-0.5 min-w-0">
-          <span id="eri-reply-badge" class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300">Eri</span>
-          <p id="eri-reply-text" class="text-sm text-slate-100 whitespace-pre-line leading-snug"></p>
-        </div>
-        <button onclick="closeEriReply()" class="text-slate-400 hover:text-white text-xs px-1.5 shrink-0">✕</button>
-      </div>
-
-      <!-- Split View: #goals Spotlight + Tag-Filtered Feed -->
       <div class="grid grid-cols-12 gap-3 flex-1 min-h-0">
-        <!-- Left: #goals Spotlight -->
         <div class="col-span-5 min-w-0 bento-card p-4 flex flex-col min-h-0">
           <div class="flex items-center justify-between pb-2 border-b border-white/10 shrink-0">
             <span class="text-xs font-bold uppercase tracking-wider text-icecyan">🎯 Master Plan Spotlight</span>
@@ -382,7 +407,6 @@
           </div>
         </div>
 
-        <!-- Right: Filtered Notes Feed -->
         <div class="col-span-7 min-w-0 flex flex-col gap-2 min-h-0">
           <div id="brain-filters" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar shrink-0">
             <button onclick="setBrainFilter('all')" data-tag="all" class="filter-pill active px-3 py-1 rounded-full border border-white/10 text-xs text-slate-300 font-medium">All</button>
@@ -401,7 +425,7 @@
 
   </main>
 
-  <!-- BOTTOM DOCK ("Every page, one tap") -->
+  <!-- BOTTOM DOCK -->
   <nav class="shrink-0 flex justify-center items-center">
     <div class="flex items-center gap-2 px-3 py-2 rounded-2xl bg-[#111720]/90 border border-white/10 shadow-2xl backdrop-blur-md">
       <button onclick="goToPage(0)" data-dock="0" class="dock-btn active flex items-center gap-2 px-4 py-2 rounded-xl border border-transparent text-slate-400 text-sm font-medium transition">
@@ -417,10 +441,27 @@
         <span>🧠</span><span>Brain</span>
       </button>
       <div class="w-px h-6 bg-white/10 mx-1"></div>
+      <button onclick="openEriOverlay()" title="Talk to Eri" class="px-3 py-2 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 text-sm font-semibold active:scale-95 transition">✨</button>
       <button onclick="toggleSettings()" title="HUD Settings" class="px-3 py-2 rounded-xl text-slate-400 hover:text-white active:scale-95 transition">⚙️</button>
       <button onclick="location.reload()" title="Reload HUD" class="px-3 py-2 rounded-xl text-slate-400 hover:text-white active:scale-95 transition">↻</button>
     </div>
   </nav>
+
+  <!-- ERI FROSTED VOICE/AI OVERLAY -->
+  <div id="eri-overlay" onclick="if(event.target===this)closeEriOverlay()" class="hidden fixed inset-0 bg-[#0B0F14]/80 backdrop-blur-md flex flex-col items-center justify-center z-50 p-6">
+    <div class="relative w-32 h-32 flex items-center justify-center mb-5">
+      <div id="eri-ring-outer" class="eri-ring absolute inset-0 rounded-full border-2 border-emerald-400/35 shadow-[0_0_40px_rgba(16,185,129,0.25)]"></div>
+      <div id="eri-ring-inner" class="eri-ring absolute inset-3 rounded-full border border-sky-400/50 bg-emerald-500/10"></div>
+      <span class="text-3xl">✨</span>
+    </div>
+    <div id="eri-overlay-status" class="text-xs font-bold uppercase tracking-widest text-emerald-400 mb-3">Eri Listening</div>
+    <div id="eri-overlay-reply" class="hidden max-w-xl bento-card p-4 text-sm text-slate-100 whitespace-pre-line text-center leading-relaxed mb-4"></div>
+    <form onsubmit="submitEriOverlay(event)" class="w-full max-w-lg flex gap-2">
+      <input id="eri-overlay-input" type="text" placeholder="Ask Eri, save an idea, or set a reminder..." class="flex-1 bg-slate-900/90 border border-white/15 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-400" />
+      <button type="submit" class="px-5 py-2.5 rounded-xl bg-emerald-500 text-slate-950 font-bold text-sm active:scale-95">Ask</button>
+      <button type="button" onclick="closeEriOverlay()" class="px-4 py-2.5 rounded-xl bg-white/5 border border-white/10 text-slate-300 text-sm">Close</button>
+    </form>
+  </div>
 
   <!-- PRIVATE DEVICE SETTINGS MODAL -->
   <div id="settings-modal" class="hidden fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center z-50">

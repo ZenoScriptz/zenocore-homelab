@@ -278,7 +278,15 @@ function saveCoros() {
   toggleCorosEdit();
 }
 
-// ================= LIVE ZENOCORE VITALS (/data/vitals.json) =================
+// ================= LIVE ZENOCORE VITALS & SVG GAUGES =================
+function setGauge(id, pct, color) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  const clamped = Math.max(0, Math.min(100, Number(pct) || 0));
+  el.style.strokeDashoffset = (251.2 - (clamped / 100) * 251.2).toFixed(1);
+  if (color) el.setAttribute('stroke', color);
+}
+
 async function loadVitals() {
   try {
     const res = await fetch(`/data/vitals.json?t=${Date.now()}`, { cache: 'no-store' });
@@ -301,6 +309,7 @@ async function loadVitals() {
       pillTxt.textContent = `zenocore • ${v.temp_c}°C`;
     }
 
+    // Home card
     document.getElementById('vital-cpu').textContent = `CPU ${v.cpu_pct}%`;
     const tEl = document.getElementById('vital-temp');
     tEl.textContent = `${v.temp_c}°C`;
@@ -308,20 +317,47 @@ async function loadVitals() {
     document.getElementById('vital-ram').textContent = `${v.ram_pct}%`;
     document.getElementById('vital-ups').textContent = `${v.batt_pct}% • ${isDischarging ? 'BATT' : 'AC'}`;
 
+    // Ops gauges
     document.getElementById('ops-uptime').textContent = `zenocore • Up ${v.uptime} • ${v.updated_at}`;
-    document.getElementById('ops-ram').textContent = `RAM ${v.ram_pct}% (${v.ram_used_gb}/${v.ram_total_gb}G)`;
-    document.getElementById('ops-nvme').textContent = `NVMe ${v.nvme_used} / ${v.nvme_total} (${v.nvme_pct}%)`;
-    document.getElementById('ops-cpu').textContent = `CPU Load: ${v.cpu_pct}%`;
-    document.getElementById('ops-hdd').textContent = `${v.hdd_used} / ${v.hdd_total}`;
-    document.getElementById('ops-hdd-sub').textContent = `storage-1tb • ${v.hdd_pct}% used`;
-    document.getElementById('ops-batt').textContent = `UPS ${v.batt_pct}% (${v.batt_status})`;
-    document.getElementById('ops-temp').textContent = `CPU Temp: ${v.temp_c}°C`;
+    const tBadge = document.getElementById('ops-temp-badge');
+    tBadge.textContent = `${v.temp_c}°C`;
+    tBadge.className = tempColor;
+    document.getElementById('ops-cpu-pct').textContent = `${v.cpu_pct}%`;
+    setGauge('gauge-cpu', Math.max(v.cpu_pct, 3), v.cpu_pct >= 85 ? '#FB7185' : '#38BDF8');
+
+    document.getElementById('ops-ram-pct').textContent = `${v.ram_pct}%`;
+    document.getElementById('ops-ram-sub').textContent = `${v.ram_used_gb} / ${v.ram_total_gb} GB`;
+    setGauge('gauge-ram', v.ram_pct, v.ram_pct >= 85 ? '#FBBF24' : '#10B981');
+
+    document.getElementById('ops-nvme-pct').textContent = `${v.nvme_pct}%`;
+    document.getElementById('ops-nvme-sub').textContent = `${v.nvme_used} / ${v.nvme_total}`;
+    setGauge('gauge-nvme', v.nvme_pct, v.nvme_pct >= 85 ? '#FB7185' : '#A78BFA');
+    document.getElementById('ops-hdd-sub').textContent = `${v.hdd_used} / ${v.hdd_total} (${v.hdd_pct}%)`;
+    document.getElementById('ops-hdd-bar').style.width = `${Math.max(v.hdd_pct, 2)}%`;
+
+    document.getElementById('ops-ups-pct').textContent = `${v.batt_pct}%`;
+    document.getElementById('ops-ups-sub').textContent = `${v.batt_status} • ≤15% cut`;
+    setGauge('gauge-ups', v.batt_pct, isDischarging ? '#FBBF24' : '#10B981');
   } catch {
     document.getElementById('header-node-text').textContent = 'zenocore';
   }
 }
 
-// ================= LIVE UPTIME KUMA (/api/kuma/*) =================
+// ================= LIVE UPTIME KUMA + PING SPARKLINES =================
+function buildSparkline(list, isUp) {
+  const pings = list.slice(-16).map(h => Number(h.ping)).filter(n => !Number.isNaN(n) && n > 0);
+  if (pings.length < 2) return '';
+  const min = Math.min(...pings), max = Math.max(...pings);
+  const span = Math.max(1, max - min);
+  const pts = pings.map((p, i) => {
+    const x = Math.round((i / (pings.length - 1)) * 68);
+    const y = Math.round(18 - ((p - min) / span) * 14);
+    return `${x},${y}`;
+  }).join(' ');
+  const stroke = isUp ? '#10B981' : '#FB7185';
+  return `<svg class="w-16 h-5 shrink-0" viewBox="0 0 68 20"><polyline fill="none" stroke="${stroke}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" points="${pts}" /></svg>`;
+}
+
 async function loadKuma() {
   try {
     const [metaRes, hbRes] = await Promise.all([
@@ -344,15 +380,18 @@ async function loadKuma() {
       const ping = latest.ping != null ? `${Math.round(latest.ping)}ms` : '--';
 
       return `
-        <div class="bento-card p-3 flex items-center justify-between">
-          <div class="flex items-center gap-2.5 min-w-0">
+        <div class="bento-card p-3 flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2 min-w-0">
             <span class="w-2.5 h-2.5 rounded-full shrink-0 ${isUp ? 'bg-emerald-400 shadow-[0_0_8px_#10B981]' : 'bg-rose-500'}"></span>
             <div class="truncate">
-              <div class="text-sm font-semibold text-white truncate">${escapeHtml(m.name)}</div>
-              <div class="text-[11px] text-slate-400">24h Uptime: ${upPct}</div>
+              <div class="text-xs font-semibold text-white truncate">${escapeHtml(m.name)}</div>
+              <div class="text-[10px] text-slate-400">24h: ${upPct}</div>
             </div>
           </div>
-          <span class="text-xs font-mono ${isUp ? 'text-emerald-400' : 'text-rose-400'} shrink-0 ml-2">${ping}</span>
+          <div class="flex items-center gap-2 shrink-0">
+            ${buildSparkline(list, isUp)}
+            <span class="text-xs font-mono ${isUp ? 'text-emerald-400' : 'text-rose-400'}">${ping}</span>
+          </div>
         </div>`;
     }).join('');
   } catch {
@@ -503,7 +542,7 @@ async function loadGitHub(force = false) {
   }
 }
 
-// ================= SECOND BRAIN RENDERER + ASK ERI =================
+// ================= SECOND BRAIN RENDERER + ERI FROSTED OVERLAY =================
 function timeAgo(ts) {
   if (!ts) return '';
   const diff = Math.floor((Date.now() - new Date(ts).getTime()) / 60000);
@@ -519,11 +558,11 @@ function formatMemoHtml(text) {
 }
 
 function renderGoalsHtml(text) {
-  return escapeHtml(text).split('\n').map(line => {
+  return String(text || '').split('\n').map(line => {
     const t = line.trim();
     if (!t) return '';
-    if (t.startsWith('## ')) return `<div class="text-xs font-bold text-emerald-400 uppercase tracking-wider pt-2">${t.slice(3)}</div>`;
-    if (t.startsWith('# ')) return `<div class="text-sm font-bold text-white">${t.slice(2)}</div>`;
+    if (t.startsWith('## ')) return `<div class="text-xs font-bold text-emerald-400 uppercase tracking-wider pt-2">${escapeHtml(t.slice(3))}</div>`;
+    if (t.startsWith('# ')) return `<div class="text-sm font-bold text-white">${escapeHtml(t.slice(2))}</div>`;
     if (t.startsWith('- ') || /^\d+\.\s/.test(t)) {
       return `<div class="flex items-start gap-1.5 pl-1"><span class="text-icecyan">•</span><span>${formatMemoHtml(t.replace(/^-\s*/, ''))}</span></div>`;
     }
@@ -576,7 +615,6 @@ async function loadMemos() {
       } catch {}
     }
 
-    // Filter out #hud-health and blank tag-only stub memos
     cachedMemos = list.filter(m => {
       const txt = (m.content || '').trim();
       if (!txt || txt.toLowerCase().startsWith('#hud-health')) return false;
@@ -598,15 +636,35 @@ async function loadMemos() {
   }
 }
 
-async function sendToEri(e) {
-  e.preventDefault();
-  const input = document.getElementById('eri-input');
-  const btn = document.getElementById('eri-send-btn');
-  const text = input.value.trim();
-  if (!text) return;
+function openEriOverlay(initialText = '') {
+  const overlay = document.getElementById('eri-overlay');
+  const replyEl = document.getElementById('eri-overlay-reply');
+  const input = document.getElementById('eri-overlay-input');
+  document.getElementById('eri-overlay-status').textContent = 'Eri Listening';
+  document.getElementById('eri-ring-outer').className = 'eri-ring absolute inset-0 rounded-full border-2 border-emerald-400/35 shadow-[0_0_40px_rgba(16,185,129,0.25)]';
+  replyEl.classList.add('hidden');
+  overlay.classList.remove('hidden');
+  if (initialText) {
+    input.value = initialText;
+    askEri(initialText);
+  } else {
+    setTimeout(() => input.focus(), 50);
+  }
+}
 
-  btn.disabled = true;
-  btn.textContent = '...';
+function closeEriOverlay() {
+  document.getElementById('eri-overlay').classList.add('hidden');
+}
+
+async function askEri(text) {
+  const status = document.getElementById('eri-overlay-status');
+  const ring = document.getElementById('eri-ring-outer');
+  const replyEl = document.getElementById('eri-overlay-reply');
+  const input = document.getElementById('eri-overlay-input');
+
+  status.textContent = 'Eri Thinking...';
+  ring.className = 'eri-ring-fast absolute inset-0 rounded-full border-2 border-sky-400 shadow-[0_0_50px_rgba(56,189,248,0.45)]';
+  replyEl.classList.add('hidden');
 
   try {
     const res = await fetch('/api/eri', {
@@ -617,36 +675,40 @@ async function sendToEri(e) {
     if (!res.ok) throw new Error(res.status);
     const data = await res.json();
 
-    const box = document.getElementById('eri-reply-box');
-    const badge = document.getElementById('eri-reply-badge');
-    const reply = document.getElementById('eri-reply-text');
-
+    ring.className = 'eri-ring absolute inset-0 rounded-full border-2 border-emerald-400/60 shadow-[0_0_45px_rgba(16,185,129,0.35)]';
     if (data.type === 'answer') {
-      badge.textContent = '✨ Eri Answer';
-      reply.textContent = data.reply || 'No reply.';
+      status.textContent = '✨ Eri Answer';
+      replyEl.textContent = data.reply || 'No reply.';
     } else if (data.type === 'reminder') {
-      badge.textContent = '⏰ Reminder Armed';
-      reply.textContent = `Scheduled "${data.task}" in ${data.delay_minutes} minute(s) (pings Discord #reminders).`;
+      status.textContent = '⏰ Reminder Armed';
+      replyEl.textContent = `Scheduled "${data.task}" in ${data.delay_minutes} minute(s) (pings Discord #reminders).`;
     } else {
-      badge.textContent = '💡 Saved to Memos';
-      reply.textContent = `${data.title || 'Note'} saved to your Second Brain & #ideas.`;
+      status.textContent = '💡 Saved to Memos';
+      replyEl.textContent = `${data.title || 'Note'} saved to your Second Brain & #ideas.`;
       loadMemos();
     }
-
-    box.classList.remove('hidden');
+    replyEl.classList.remove('hidden');
     input.value = '';
   } catch {
-    document.getElementById('eri-reply-badge').textContent = '⚠️ Error';
-    document.getElementById('eri-reply-text').textContent = 'Could not reach Eri Core v2 (check n8n).';
-    document.getElementById('eri-reply-box').classList.remove('hidden');
-  } finally {
-    btn.disabled = false;
-    btn.textContent = 'Send';
+    status.textContent = '⚠️ Offline';
+    replyEl.textContent = 'Could not reach Eri Core v2 (check n8n).';
+    replyEl.classList.remove('hidden');
   }
 }
 
-function closeEriReply() {
-  document.getElementById('eri-reply-box').classList.add('hidden');
+function sendToEri(e) {
+  e.preventDefault();
+  const input = document.getElementById('eri-input');
+  const text = input.value.trim();
+  if (!text) return;
+  input.value = '';
+  openEriOverlay(text);
+}
+
+function submitEriOverlay(e) {
+  e.preventDefault();
+  const text = document.getElementById('eri-overlay-input').value.trim();
+  if (text) askEri(text);
 }
 
 // ================= NETWORK PING & OPS LINKS =================
@@ -673,7 +735,7 @@ function renderOpsLinks() {
     { name: 'Uptime Kuma', icon: '🟢', url: `${proto}//${host}:${isHttps ? 8446 : 3001}`, sub: 'Monitors' },
     { name: 'Memos', icon: '🧠', url: `${proto}//${host}:${isHttps ? 8445 : 5230}`, sub: 'Second Brain' },
     { name: 'n8n', icon: '🔁', url: `${proto}//${host}:${isHttps ? 8443 : 5678}`, sub: 'Automations' },
-    { name: 'Glance', icon: '📰', url: `${proto}//${host}:${isHttps ? 8447 : 8080}`, sub: 'Feeds' }
+    { name: 'Home Assistant', icon: '🏡', url: `http://${host}:8123`, sub: 'Smart Room' }
   ];
 
   document.getElementById('ops-links').innerHTML = services.map(s => `
