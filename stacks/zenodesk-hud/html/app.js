@@ -601,7 +601,7 @@ function renderBrain() {
 
 async function loadMemos() {
   try {
-    const res = await fetch('/api/memos?pageSize=30', { cache: 'no-store' });
+    const res = await fetch('/api/memos?pageSize=100', { cache: 'no-store' });
     if (!res.ok) throw new Error(res.status);
     const data = await res.json();
     const list = Array.isArray(data) ? data : (data.memos || []);
