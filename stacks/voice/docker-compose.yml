@@ -1,13 +1,13 @@
 services:
-  edge-tts:
-    image: travisvn/openai-edge-tts:latest
-    container_name: edge-tts
+  piper:
+    image: rhasspy/wyoming-piper:latest
+    container_name: piper
     restart: unless-stopped
     ports:
-      - "5050:5050"
-    environment:
-      - API_KEY=${TTS_API_KEY:-eri-local}
-      - PORT=5050
-      - DEFAULT_VOICE=en-US-AnaNeural
-      - DEFAULT_RESPONSE_FORMAT=mp3
-      - DEFAULT_SPEED=1.0
+      - "10200:10200"
+    command: --voice en_US-amy-medium
+    volumes:
+      - piper_data:/data
+
+volumes:
+  piper_data:
