@@ -777,6 +777,24 @@ async function speakEriReply() {
   }
 }
 
+async function speakRoom() {
+  const text = document.getElementById('eri-overlay-reply').textContent.trim();
+  if (!text) return;
+  const status = document.getElementById('eri-overlay-status');
+  status.textContent = '📢 Playing on TS13...';
+  try {
+    const res = await fetch('/api/room-speak', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text })
+    });
+    if (!res.ok) throw new Error(res.status);
+    setTimeout(() => { status.textContent = '✨ Eri Answer'; }, 2000);
+  } catch {
+    status.textContent = '⚠️ Room speaker offline';
+  }
+}
+
 function startEriMic() {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   const status = document.getElementById('eri-overlay-status');

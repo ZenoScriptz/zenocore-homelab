@@ -464,6 +464,7 @@
       <div id="eri-overlay-reply" class="text-sm text-slate-100 whitespace-pre-line leading-relaxed"></div>
       <div class="flex items-center justify-center gap-2">
         <button type="button" onclick="speakEriReply()" class="px-3 py-1 rounded-lg bg-sky-500/15 border border-sky-500/30 text-icecyan text-xs font-semibold active:scale-95">🔊 Speak</button>
+        <button type="button" onclick="speakRoom()" class="px-3 py-1 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-semibold active:scale-95">📢 Room</button>
         <button id="eri-autospeak-btn" type="button" onclick="toggleAutoSpeak()" class="px-3 py-1 rounded-lg bg-white/5 border border-white/10 text-slate-300 text-xs font-semibold active:scale-95">Auto-Speak: OFF</button>
       </div>
     </div>
@@ -474,7 +475,7 @@
       <button type="button" onclick="closeEriOverlay()" class="px-4 py-2.5 rounded-xl bg-white/5 border border-white/10 text-slate-300 text-sm">Close</button>
     </form>
   </div>
-  
+
   <!-- PRIVATE DEVICE SETTINGS MODAL -->
   <div id="settings-modal" class="hidden fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center z-50">
     <div class="bento-card p-5 w-96 space-y-3">

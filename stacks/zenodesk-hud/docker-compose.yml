@@ -7,6 +7,7 @@ services:
       - "8085:80"
     environment:
       - MEMOS_TOKEN=${MEMOS_TOKEN:-}
+      - ROOM_SPEAKER_URL=${ROOM_SPEAKER_URL:-http://127.0.0.1:5055}
     extra_hosts:
       - "host.docker.internal:host-gateway"
     volumes:
