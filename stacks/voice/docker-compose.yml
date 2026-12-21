@@ -9,5 +9,21 @@ services:
     volumes:
       - piper_data:/data
 
+  piper-http:
+    image: python:3.12-alpine
+    container_name: piper-http
+    restart: unless-stopped
+    ports:
+      - "5050:5050"
+    environment:
+      - PIPER_HOST=piper
+      - PIPER_PORT=10200
+      - PIPER_VOICE=en_GB-jenny_dioco-medium
+    volumes:
+      - ./bridge.py:/app/bridge.py:ro
+    command: python3 /app/bridge.py
+    depends_on:
+      - piper
+
 volumes:
   piper_data:
