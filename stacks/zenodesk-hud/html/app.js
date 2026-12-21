@@ -215,7 +215,7 @@ function resetPomodoro() {
   renderPomodoro();
 }
 
-// ================= HEALTH SYNC + LOCAL WATCH METRICS =================
+// ================= HEALTH SYNC + 7-DAY TREND CHART =================
 function getCoros() {
   try { return JSON.parse(localStorage.getItem('zeno_coros')) || {}; }
   catch { return {}; }
@@ -253,6 +253,50 @@ function renderCoros() {
     : 'COROS + Intervals.icu';
 }
 
+function renderHealthChart(healthEntries) {
+  const el = document.getElementById('health-chart');
+  if (!el) return;
+  const days = healthEntries.slice(-7);
+  if (!days.length) {
+    el.textContent = 'Collecting daily syncs...';
+    return;
+  }
+
+  const W = 280, H = 68, padX = 22, padT = 10, padB = 16;
+  const plotH = H - padT - padB;
+  const stepX = days.length > 1 ? (W - padX * 2) / (days.length - 1) : 0;
+
+  const hrvs = days.map(d => Number(d.hrv)).filter(n => !Number.isNaN(n) && n > 0);
+  const minHrv = hrvs.length ? Math.min(...hrvs) - 8 : 30;
+  const maxHrv = hrvs.length ? Math.max(...hrvs) + 8 : 110;
+  const hrvSpan = Math.max(10, maxHrv - minHrv);
+
+  const bars = days.map((d, i) => {
+    const cx = days.length === 1 ? W / 2 : padX + i * stepX;
+    const sleepH = d.sleep ? Math.min(1, Number(d.sleep) / 9) * plotH : 0;
+    const y = padT + plotH - sleepH;
+    return `
+      <rect x="${(cx - 7).toFixed(1)}" y="${y.toFixed(1)}" width="14" height="${Math.max(2, sleepH).toFixed(1)}" rx="3" fill="rgba(56,189,248,0.28)" stroke="#38BDF8" stroke-width="0.8" />
+      <text x="${cx.toFixed(1)}" y="${H - 3}" text-anchor="middle" fill="#94A3B8" font-size="8">${d.label}</text>`;
+  }).join('');
+
+  const pts = [];
+  const dots = [];
+  days.forEach((d, i) => {
+    if (!d.hrv) return;
+    const cx = days.length === 1 ? W / 2 : padX + i * stepX;
+    const cy = padT + plotH - ((Number(d.hrv) - minHrv) / hrvSpan) * plotH;
+    pts.push(`${cx.toFixed(1)},${cy.toFixed(1)}`);
+    dots.push(`<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="2.8" fill="#10B981" stroke="#0B0F14" stroke-width="1" />`);
+  });
+
+  const line = pts.length > 1
+    ? `<polyline fill="none" stroke="#10B981" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" points="${pts.join(' ')}" />`
+    : '';
+
+  el.innerHTML = `<svg class="w-full h-full" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${bars}${line}${dots.join('')}</svg>`;
+}
+
 function toggleCorosEdit() {
   const form = document.getElementById('coros-form');
   const view = document.getElementById('coros-view');
@@ -278,7 +322,7 @@ function saveCoros() {
   toggleCorosEdit();
 }
 
-// ================= LIVE ZENOCORE VITALS & SVG GAUGES =================
+// ================= LIVE ZENOCORE VITALS, GAUGES & SPARKLINES =================
 function setGauge(id, pct, color) {
   const el = document.getElementById(id);
   if (!el) return;
@@ -287,11 +331,33 @@ function setGauge(id, pct, color) {
   if (color) el.setAttribute('stroke', color);
 }
 
+function renderVitalsSpark(id, arr, color) {
+  const el = document.getElementById(id);
+  if (!el || arr.length < 2) return;
+  const W = 120, H = 20;
+  const min = Math.max(0, Math.min(...arr) - 5);
+  const max = Math.min(100, Math.max(...arr) + 5);
+  const span = Math.max(5, max - min);
+  const pts = arr.map((v, i) => {
+    const x = ((i / (arr.length - 1)) * W).toFixed(1);
+    const y = (H - 2 - ((v - min) / span) * (H - 4)).toFixed(1);
+    return `${x},${y}`;
+  }).join(' ');
+  el.innerHTML = `<svg class="w-full h-5" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><polyline fill="none" stroke="${color}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" points="${pts}" /></svg>`;
+}
+
 async function loadVitals() {
   try {
     const res = await fetch(`/data/vitals.json?t=${Date.now()}`, { cache: 'no-store' });
     if (!res.ok) throw new Error(res.status);
     const v = await res.json();
+
+    // Keep 20-sample local history for CPU/RAM sparklines
+    let hist = [];
+    try { hist = JSON.parse(localStorage.getItem('zeno_vitals_hist')) || []; } catch {}
+    hist.push({ cpu: Number(v.cpu_pct) || 0, ram: Number(v.ram_pct) || 0 });
+    hist = hist.slice(-20);
+    localStorage.setItem('zeno_vitals_hist', JSON.stringify(hist));
 
     const isDischarging = v.batt_status === 'Discharging';
     const tempColor = v.temp_c >= 80 ? 'text-rose-400' : v.temp_c >= 65 ? 'text-amber-400' : 'text-emerald-400';
@@ -309,7 +375,6 @@ async function loadVitals() {
       pillTxt.textContent = `zenocore • ${v.temp_c}°C`;
     }
 
-    // Home card
     document.getElementById('vital-cpu').textContent = `CPU ${v.cpu_pct}%`;
     const tEl = document.getElementById('vital-temp');
     tEl.textContent = `${v.temp_c}°C`;
@@ -317,17 +382,18 @@ async function loadVitals() {
     document.getElementById('vital-ram').textContent = `${v.ram_pct}%`;
     document.getElementById('vital-ups').textContent = `${v.batt_pct}% • ${isDischarging ? 'BATT' : 'AC'}`;
 
-    // Ops gauges
     document.getElementById('ops-uptime').textContent = `zenocore • Up ${v.uptime} • ${v.updated_at}`;
     const tBadge = document.getElementById('ops-temp-badge');
     tBadge.textContent = `${v.temp_c}°C`;
     tBadge.className = tempColor;
     document.getElementById('ops-cpu-pct').textContent = `${v.cpu_pct}%`;
     setGauge('gauge-cpu', Math.max(v.cpu_pct, 3), v.cpu_pct >= 85 ? '#FB7185' : '#38BDF8');
+    renderVitalsSpark('cpu-spark', hist.map(h => h.cpu), '#38BDF8');
 
     document.getElementById('ops-ram-pct').textContent = `${v.ram_pct}%`;
-    document.getElementById('ops-ram-sub').textContent = `${v.ram_used_gb} / ${v.ram_total_gb} GB`;
+    document.getElementById('ops-ram-sub').textContent = `${v.ram_used_gb}/${v.ram_total_gb}G`;
     setGauge('gauge-ram', v.ram_pct, v.ram_pct >= 85 ? '#FBBF24' : '#10B981');
+    renderVitalsSpark('ram-spark', hist.map(h => h.ram), '#10B981');
 
     document.getElementById('ops-nvme-pct').textContent = `${v.nvme_pct}%`;
     document.getElementById('ops-nvme-sub').textContent = `${v.nvme_used} / ${v.nvme_total}`;
@@ -380,15 +446,15 @@ async function loadKuma() {
       const ping = latest.ping != null ? `${Math.round(latest.ping)}ms` : '--';
 
       return `
-        <div class="bento-card p-3 flex items-center justify-between gap-2">
+        <div class="bento-card p-2.5 flex items-center justify-between gap-2">
           <div class="flex items-center gap-2 min-w-0">
-            <span class="w-2.5 h-2.5 rounded-full shrink-0 ${isUp ? 'bg-emerald-400 shadow-[0_0_8px_#10B981]' : 'bg-rose-500'}"></span>
+            <span class="w-2 h-2 rounded-full shrink-0 ${isUp ? 'bg-emerald-400 shadow-[0_0_8px_#10B981]' : 'bg-rose-500'}"></span>
             <div class="truncate">
               <div class="text-xs font-semibold text-white truncate">${escapeHtml(m.name)}</div>
               <div class="text-[10px] text-slate-400">24h: ${upPct}</div>
             </div>
           </div>
-          <div class="flex items-center gap-2 shrink-0">
+          <div class="flex items-center gap-1.5 shrink-0">
             ${buildSparkline(list, isUp)}
             <span class="text-xs font-mono ${isUp ? 'text-emerald-400' : 'text-rose-400'}">${ping}</span>
           </div>
@@ -606,14 +672,24 @@ async function loadMemos() {
     const data = await res.json();
     const list = Array.isArray(data) ? data : (data.memos || []);
 
-    const healthMemo = list.find(m => (m.content || '').trim().toLowerCase().startsWith('#hud-health'));
-    if (healthMemo) {
+    // Group #hud-health entries by date for 7-day Sleep/HRV trend
+    const byDate = {};
+    list.forEach(m => {
+      if (!(m.content || '').trim().toLowerCase().startsWith('#hud-health')) return;
       try {
-        const jsonPart = healthMemo.content.replace(/^#hud-health\s*/i, '').trim();
-        syncedHealth = { ...JSON.parse(jsonPart), syncedAt: timeAgo(healthMemo.createTime || healthMemo.displayTime) };
-        renderCoros();
+        const parsed = JSON.parse(m.content.replace(/^#hud-health\s*/i, '').trim());
+        const dt = new Date(m.createTime || m.displayTime);
+        const dayKey = dt.toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' });
+        const label = dt.toLocaleDateString('en-US', { timeZone: 'Asia/Manila', weekday: 'short' });
+        if (!byDate[dayKey] && (parsed.sleep != null || parsed.hrv != null)) {
+          byDate[dayKey] = { dayKey, label, ...parsed };
+        }
+        if (!syncedHealth) syncedHealth = { ...parsed, syncedAt: timeAgo(m.createTime || m.displayTime) };
       } catch {}
-    }
+    });
+
+    renderCoros();
+    renderHealthChart(Object.values(byDate).sort((a, b) => a.dayKey.localeCompare(b.dayKey)));
 
     cachedMemos = list.filter(m => {
       const txt = (m.content || '').trim();
@@ -739,10 +815,10 @@ function renderOpsLinks() {
   ];
 
   document.getElementById('ops-links').innerHTML = services.map(s => `
-    <a href="${s.url}" target="_blank" class="bento-card p-4 flex flex-col items-center justify-center gap-1.5 hover:border-emerald-500/40 active:scale-95 transition">
-      <span class="text-2xl">${s.icon}</span>
-      <span class="text-sm font-bold text-white">${s.name}</span>
-      <span class="text-[11px] text-slate-400">${s.sub}</span>
+    <a href="${s.url}" target="_blank" class="bento-card p-3 flex flex-col items-center justify-center gap-1 hover:border-emerald-500/40 active:scale-95 transition">
+      <span class="text-xl">${s.icon}</span>
+      <span class="text-xs font-bold text-white">${s.name}</span>
+      <span class="text-[10px] text-slate-400">${s.sub}</span>
     </a>`).join('');
 }
 
