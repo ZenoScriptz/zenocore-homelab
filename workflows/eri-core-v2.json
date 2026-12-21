@@ -1,0 +1,438 @@
+{
+  "name": "Eri Core",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "idea",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.3,
+      "position": [
+        0,
+        0
+      ],
+      "id": "2c8828b9-4957-4b18-9d81-50df08711334",
+      "name": "Webhook",
+      "webhookId": "e3a65b02-4c15-406d-8ddf-c047c8bde89c"
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "models/gemini-3.5-flash-lite",
+          "mode": "list",
+          "cachedResultName": "Gemini 3.5 Flash Lite"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "=You are Eri, Zeno's personal homelab assistant. Classify Zeno's input into ONE of 3 types:\n- \"reminder\": asking to be reminded/alerted after a delay (e.g. \"remind me in 20 minutes...\")\n- \"answer\": asking a question about his goals, roadmap, progress, or saved notes\n- \"idea\": any note, thought, or reflection to save\n\nReturn ONLY valid JSON with these exact keys:\n{\n  \"type\": \"idea\" or \"reminder\" or \"answer\",\n  \"title\": \"short 2-6 word title or task\",\n  \"content\": \"for ideas: lightly clean grammar, add ONE tag from [#ojt, #fitness, #idea, #homelab, #todo], and a 1-line 'Next:' tip (under 3 lines). For reminders: clean reminder text. For answers: concise 2-4 sentence reply using ONLY Zeno's saved Memos below.\",\n  \"delay_minutes\": integer minutes (default 15 for reminders without a time; 0 for ideas/answers)\n}\n\nZeno's Saved Memos:\n{{ ($('Fetch Memory').item.json.memos || []).filter(m => !(m.content || '').startsWith('#hud-health')).map(m => m.content).join('\\n---\\n') }}\n\nZeno's Input: {{ $('Webhook').item.json.body.idea }}"
+            }
+          ]
+        },
+        "jsonOutput": true,
+        "builtInTools": {},
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        448,
+        0
+      ],
+      "id": "00fa40b4-14de-4b31-8aa3-9235a28b2a1f",
+      "name": "Message a model",
+      "retryOnFail": true,
+      "credentials": {
+        "googlePalmApi": {
+          "id": "PzxZ2dZBR9ljLOKm",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const raw = $input.first().json;\nconst txt = raw.content?.parts?.[0]?.text || raw.text || JSON.stringify(raw);\nconst clean = txt.replace(/```json|```/g, '').trim();\nconst parsed = JSON.parse(clean);\nconst type = ['reminder', 'answer'].includes(parsed.type) ? parsed.type : 'idea';\nreturn [{ json: {\n  type,\n  title: parsed.title || 'Note',\n  content: parsed.content || '',\n  delay_minutes: Number(parsed.delay_minutes) || 0\n}}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        800,
+        0
+      ],
+      "id": "1ba036ed-16b4-4712-ae4c-850211017314",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "amount": "={{ $('Code in JavaScript').item.json.delay_minutes }}\n",
+        "unit": "minutes"
+      },
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.3,
+      "position": [
+        1424,
+        -144
+      ],
+      "id": "e5b29002-8978-4f54-8c7b-6bab23cb0ed3",
+      "name": "Wait",
+      "webhookId": "77a46399-7350-4b49-9e3e-d93f1fe1eff3"
+    },
+    {
+      "parameters": {
+        "url": "http://192.168.x.51:5230/api/memos?pageSize=20",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        224,
+        0
+      ],
+      "id": "bd46afee-869b-4bf6-ad7d-51ff90ae8ab5",
+      "name": "Fetch Memory",
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "7iAfOiwejphC2Jgv",
+          "name": "Bearer Auth account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "authentication": "webhook",
+        "content": "=⏰ **Eri Reminder:** {{ $('Code in JavaScript').item.json.content }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.discord",
+      "typeVersion": 2,
+      "position": [
+        1600,
+        -160
+      ],
+      "id": "15768593-9349-4bae-bd70-b5ba7f3c5d02",
+      "name": "reminders",
+      "webhookId": "6160f878-2d5c-4373-9dc9-4e098890a0ab",
+      "credentials": {
+        "discordWebhookApi": {
+          "id": "87Ydj943tghJgHjj",
+          "name": "Discord Webhook account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "authentication": "webhook",
+        "content": "=💡 {{ $('Code in JavaScript').item.json.content }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.discord",
+      "typeVersion": 2,
+      "position": [
+        1568,
+        160
+      ],
+      "id": "fd463108-aeba-4a26-9ab1-7612b6ac0e45",
+      "name": "alerts",
+      "webhookId": "c0ece264-d6fa-4b24-98ef-0ef9aefe319b",
+      "credentials": {
+        "discordWebhookApi": {
+          "id": "fmtxnPaOZoH1KJqn",
+          "name": "Discord Webhook account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "e2d624d6-c4e8-4515-a1dd-b724c8b1ab37",
+              "leftValue": "={{ $json.type }}",
+              "rightValue": "reminder",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1024,
+        0
+      ],
+      "id": "29e2c7bd-e50c-43b4-9db4-8adb0156b27e",
+      "name": "Is Reminder?"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "a54ee375-bf31-4e91-818f-48509fd0968f",
+              "leftValue": "={{ $json.type }}",
+              "rightValue": "answer",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1232,
+        16
+      ],
+      "id": "4d191290-7c17-464b-b88f-4b420f042eb7",
+      "name": "Is Question?"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ type: \"reminder\", task: $('Code in JavaScript').item.json.title, delay_minutes: $('Code in JavaScript').item.json.delay_minutes }) }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1232,
+        -144
+      ],
+      "id": "c518732f-8145-44c3-bffb-d7cc6d2f3fff",
+      "name": "Reply: Reminder"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ type: \"answer\", reply: $('Code in JavaScript').item.json.content }) }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1424,
+        0
+      ],
+      "id": "e726c3e0-6412-474d-9672-decd7f0eb91c",
+      "name": "Reply: Answer"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://192.168.x.51:5230/api/memos",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"content\": {{ JSON.stringify($('Code in JavaScript').item.json.content) }},\n  \"visibility\": \"PRIVATE\"\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1424,
+        160
+      ],
+      "id": "318f74c3-5fb8-4677-83ca-0b5aeb9d72cf",
+      "name": "Save to Memos",
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "7iAfOiwejphC2Jgv",
+          "name": "Bearer Auth account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1728,
+        160
+      ],
+      "id": "5da48dab-873f-4afc-b934-6a9b115877d1",
+      "name": "Reply: Idea Saved"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Fetch Memory",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Message a model": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Is Reminder?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait": {
+      "main": [
+        [
+          {
+            "node": "reminders",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Memory": {
+      "main": [
+        [
+          {
+            "node": "Message a model",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "alerts": {
+      "main": [
+        [
+          {
+            "node": "Reply: Idea Saved",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Reminder?": {
+      "main": [
+        [
+          {
+            "node": "Reply: Reminder",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Is Question?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Question?": {
+      "main": [
+        [
+          {
+            "node": "Reply: Answer",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Save to Memos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reply: Reminder": {
+      "main": [
+        [
+          {
+            "node": "Wait",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reply: Answer": {
+      "main": [
+        []
+      ]
+    },
+    "Save to Memos": {
+      "main": [
+        [
+          {
+            "node": "alerts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reply: Idea Saved": {
+      "main": [
+        []
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "6b42d8ce-2c77-4841-834a-9e66b683585f",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "17e2311acf3569b69e6eb115f8df59b0c6571db8d7544e051ac33bdb045df79f"
+  },
+  "nodeGroups": [],
+  "id": "OoOzQDCnlfr29inZ",
+  "tags": []
+}

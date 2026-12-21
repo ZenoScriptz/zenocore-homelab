@@ -1,0 +1,190 @@
+{
+  "name": "Eri Weekly Consolidation",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "weeks",
+              "triggerAtHour": 22
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        64,
+        0
+      ],
+      "id": "feb1e8c8-0f2c-41b4-b7e2-3e1248be97af",
+      "name": "Schedule Trigger"
+    },
+    {
+      "parameters": {
+        "url": "http://192.168.x.51:5230/api/memos?pageSize=50",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        224,
+        0
+      ],
+      "id": "6397321a-c6f9-4b20-8732-7b828d5a2ff7",
+      "name": "Fetch Week Memos",
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "7iAfOiwejphC2Jgv",
+          "name": "Bearer Auth account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const list = $input.first().json.memos || [];\nconst weekAgo = Date.now() - 7 * 86400000;\nconst notes = list.filter(m => {\n  const c = (m.content || '').trim();\n  const t = new Date(m.createTime || m.displayTime || Date.now()).getTime();\n  return c && t >= weekAgo && !c.startsWith('#hud-health') && !c.startsWith('#memory-core');\n}).map(m => m.content);\n\nreturn [{ json: {\n  count: notes.length,\n  digest: notes.length ? notes.join('\\n---\\n') : 'No new notes this week.'\n}}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        368,
+        0
+      ],
+      "id": "00a41aa5-464e-4354-97c6-1987f5405d75",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "models/gemini-3.5-flash-lite",
+          "mode": "list",
+          "cachedResultName": "Gemini 3.5 Flash Lite"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "=Summarize Zeno's past 7 days of notes into a compact long-term memory block for his AI assistant Eri. Keep it under 120 words with 3 short sections: Current Focus, Key Wins & Lessons, Active Next Steps.\n\nNotes ({{ $json.count }}):\n{{ $json.digest }}"
+            }
+          ]
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        512,
+        0
+      ],
+      "id": "c7321317-f3d9-43c1-82b0-96696aadf0f4",
+      "name": "Message a model",
+      "retryOnFail": true,
+      "credentials": {
+        "googlePalmApi": {
+          "id": "PzxZ2dZBR9ljLOKm",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://192.168.x.51:5230/api/memos",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "content",
+              "value": "=#memory-core Weekly Summary ({{ $now.setZone('Asia/Manila').toFormat('MMM dd') }})\n\n{{ $json.content?.parts?.[0]?.text || $json.text || '' }}"
+            },
+            {
+              "name": "visibility",
+              "value": "PRIVATE"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        864,
+        0
+      ],
+      "id": "77109d1a-9163-4daf-8531-f4a15925e204",
+      "name": "Save #memory-core",
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "7iAfOiwejphC2Jgv",
+          "name": "Bearer Auth account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Fetch Week Memos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Week Memos": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Message a model",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Message a model": {
+      "main": [
+        [
+          {
+            "node": "Save #memory-core",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "56d3f2c6-0d2d-4def-8d2e-70aa76e4a5a4",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "17e2311acf3569b69e6eb115f8df59b0c6571db8d7544e051ac33bdb045df79f"
+  },
+  "nodeGroups": [],
+  "id": "m8GqQ45qovUiRwEd",
+  "tags": []
+}

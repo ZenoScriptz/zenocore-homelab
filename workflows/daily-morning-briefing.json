@@ -1,0 +1,155 @@
+{
+  "name": "Daily Morning Briefing",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 7
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        0,
+        0
+      ],
+      "id": "986f9be6-d2aa-4f5e-9580-ce57290aded6",
+      "name": "Schedule Trigger"
+    },
+    {
+      "parameters": {
+        "url": "https://api.open-meteo.com/v1/forecast?latitude=14.5995&longitude=120.9842&current=temperature_2m&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=Asia%2FManila",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        160,
+        0
+      ],
+      "id": "570cbdbd-14f8-49a4-a365-9087be35525b",
+      "name": "Fetch Weather"
+    },
+    {
+      "parameters": {
+        "url": "http://192.168.x.51:5230/api/memos?pageSize=30",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        304,
+        0
+      ],
+      "id": "1e9bf12b-e9cd-4e77-b6fa-40f357d6a401",
+      "name": "Fetch Memos",
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "7iAfOiwejphC2Jgv",
+          "name": "Bearer Auth account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const w = $('Fetch Weather').first().json;\nconst memos = $('Fetch Memos').first().json.memos || [];\n\nconst curT = Math.round(w.current?.temperature_2m ?? 0);\nconst hi = Math.round(w.daily?.temperature_2m_max?.[0] ?? 0);\nconst lo = Math.round(w.daily?.temperature_2m_min?.[0] ?? 0);\nconst rain = w.daily?.precipitation_probability_max?.[0] ?? 0;\n\nconst healthMemo = memos.find(m => (m.content || '').startsWith('#hud-health'));\nlet healthStr = 'Not synced yet (open COROS app)';\nif (healthMemo) {\n  try {\n    const h = JSON.parse(healthMemo.content.replace(/^#hud-health\\s*/i, ''));\n    healthStr = `RHR **${h.rhr ?? '--'}** • Sleep **${h.sleep ?? '--'}h** • HRV **${h.hrv ?? '--'}ms**`;\n  } catch {}\n}\n\nconst todo = memos.find(m => /#todo\\b/i.test(m.content || ''));\nconst focus = todo ? todo.content.split('\\n')[0] : 'Check #goals on ZenoDesk HUD';\n\nreturn [{ json: {\n  msg: `☀️ **Good Morning, Zeno!**\\n🌤️ **Cotabato:** ${curT}°C (H ${hi}° / L ${lo}° • Rain ${rain}%)\\n🏃 **Readiness:** ${healthStr}\\n🎯 **Focus:** ${focus}`\n}}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        0
+      ],
+      "id": "2107f345-f587-4d29-899c-e434dd795e15",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "authentication": "webhook",
+        "content": "={{ $json.msg }}\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.discord",
+      "typeVersion": 2,
+      "position": [
+        672,
+        0
+      ],
+      "id": "9c12cbf3-dd06-43e0-935e-321a69a29bdc",
+      "name": "Discord",
+      "webhookId": "9d911881-c9a1-4595-8c6b-dfac350a6cae",
+      "credentials": {
+        "discordWebhookApi": {
+          "id": "87Ydj943tghJgHjj",
+          "name": "Discord Webhook account 2"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Fetch Weather",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Weather": {
+      "main": [
+        [
+          {
+            "node": "Fetch Memos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Memos": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Discord",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "7e6c3aa2-0df9-4da4-b097-d7c1d4d77b21",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "17e2311acf3569b69e6eb115f8df59b0c6571db8d7544e051ac33bdb045df79f"
+  },
+  "nodeGroups": [],
+  "id": "Ib8Tm7VYDJPxsSRP",
+  "tags": []
+}

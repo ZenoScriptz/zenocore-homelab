@@ -1,0 +1,147 @@
+{
+  "name": "COROS Intervals Sync",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        0,
+        0
+      ],
+      "id": "b0b5d3c6-eccc-4b77-a2bf-cbbfd1e9e123",
+      "name": "Every 1 Hour"
+    },
+    {
+      "parameters": {
+        "url": "=https://intervals.icu/api/v1/athlete/0/wellness/{{ $now.setZone('Asia/Manila').toFormat('yyyy-MM-dd') }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        224,
+        0
+      ],
+      "id": "a0918d6a-1b34-4b17-b3bf-528939e5e96f",
+      "name": "Fetch Intervals.icu",
+      "credentials": {
+        "httpBasicAuth": {
+          "id": "p6z2CI8e4eYuRdwq",
+          "name": "Unnamed credential"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://192.168.x.51:5230/api/memos",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer YOUR_MEMOS_TOKEN"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "content",
+              "value": "=#hud-health {{ JSON.stringify({ rhr: $json.restingHR, hrv: $json.hrv ? Math.round($json.hrv) : null, steps: $json.steps, sleep: $json.sleepSecs ? Number(($json.sleepSecs / 3600).toFixed(1)) : null, fitness: $json.ctl ? Math.round($json.ctl) : null }) }}"
+            },
+            {
+              "name": "visibility",
+              "value": "PRIVATE"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        448,
+        0
+      ],
+      "id": "1576a09f-acbd-44d3-b0d6-a783f1c7a2c4",
+      "name": "Save Health to Memos"
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "coros-sync-now",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.3,
+      "position": [
+        48,
+        -160
+      ],
+      "id": "4f90592c-f68f-443d-8d15-e2817ef2895a",
+      "name": "On-Demand Sync",
+      "webhookId": "30222de9-ca6c-442a-a88f-55bb9849f66a"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Every 1 Hour": {
+      "main": [
+        [
+          {
+            "node": "Fetch Intervals.icu",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Intervals.icu": {
+      "main": [
+        [
+          {
+            "node": "Save Health to Memos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "On-Demand Sync": {
+      "main": [
+        [
+          {
+            "node": "Fetch Intervals.icu",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "ccadd35e-f5e3-4497-9dc0-3563416f5877",
+  "meta": {
+    "instanceId": "17e2311acf3569b69e6eb115f8df59b0c6571db8d7544e051ac33bdb045df79f"
+  },
+  "nodeGroups": [],
+  "id": "swZPAxBG0I3ocw5W",
+  "tags": []
+}
