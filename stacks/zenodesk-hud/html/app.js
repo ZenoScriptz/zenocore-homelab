@@ -238,7 +238,7 @@ function renderCoros() {
   document.getElementById('home-steps').textContent = steps;
   document.getElementById('home-sleep').textContent = sleep;
   document.getElementById('home-hrv').textContent = hrv;
-  document.getElementById('home-kcal').textContent = kcal;
+  document.getElementById('home-kcal').textContent = kcalNum != null ? kcal : (fit !== '--' ? `Fitness ${fit}` : '--');
   document.getElementById('health-sync-badge').textContent = h.syncedAt ? `Synced ${h.syncedAt}` : (c.note || 'Tap to update');
 
   document.getElementById('c-rhr').textContent = rhr;
@@ -262,22 +262,24 @@ function renderHealthChart(healthEntries) {
     return;
   }
 
-  const W = 280, H = 68, padX = 22, padT = 10, padB = 16;
+  const W = 280, H = 96, padX = 28, padT = 18, padB = 18;
   const plotH = H - padT - padB;
   const stepX = days.length > 1 ? (W - padX * 2) / (days.length - 1) : 0;
 
   const hrvs = days.map(d => Number(d.hrv)).filter(n => !Number.isNaN(n) && n > 0);
-  const minHrv = hrvs.length ? Math.min(...hrvs) - 8 : 30;
-  const maxHrv = hrvs.length ? Math.max(...hrvs) + 8 : 110;
+  const minHrv = hrvs.length ? Math.min(...hrvs) - 10 : 30;
+  const maxHrv = hrvs.length ? Math.max(...hrvs) + 10 : 110;
   const hrvSpan = Math.max(10, maxHrv - minHrv);
 
   const bars = days.map((d, i) => {
     const cx = days.length === 1 ? W / 2 : padX + i * stepX;
     const sleepH = d.sleep ? Math.min(1, Number(d.sleep) / 9) * plotH : 0;
     const y = padT + plotH - sleepH;
+    const sTxt = d.sleep ? `${Number(d.sleep).toFixed(1)}h` : '';
     return `
-      <rect x="${(cx - 7).toFixed(1)}" y="${y.toFixed(1)}" width="14" height="${Math.max(2, sleepH).toFixed(1)}" rx="3" fill="rgba(56,189,248,0.28)" stroke="#38BDF8" stroke-width="0.8" />
-      <text x="${cx.toFixed(1)}" y="${H - 3}" text-anchor="middle" fill="#94A3B8" font-size="8">${d.label}</text>`;
+      <rect x="${(cx - 10).toFixed(1)}" y="${y.toFixed(1)}" width="20" height="${Math.max(3, sleepH).toFixed(1)}" rx="4" fill="rgba(56,189,248,0.22)" stroke="#38BDF8" stroke-width="1" />
+      <text x="${cx.toFixed(1)}" y="${(y - 4).toFixed(1)}" text-anchor="middle" fill="#38BDF8" font-size="8.5" font-weight="600">${sTxt}</text>
+      <text x="${cx.toFixed(1)}" y="${H - 4}" text-anchor="middle" fill="#94A3B8" font-size="9">${d.label}</text>`;
   }).join('');
 
   const pts = [];
@@ -287,14 +289,14 @@ function renderHealthChart(healthEntries) {
     const cx = days.length === 1 ? W / 2 : padX + i * stepX;
     const cy = padT + plotH - ((Number(d.hrv) - minHrv) / hrvSpan) * plotH;
     pts.push(`${cx.toFixed(1)},${cy.toFixed(1)}`);
-    dots.push(`<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="2.8" fill="#10B981" stroke="#0B0F14" stroke-width="1" />`);
+    dots.push(`<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="3.5" fill="#10B981" stroke="#0B0F14" stroke-width="1.2" />`);
   });
 
   const line = pts.length > 1
-    ? `<polyline fill="none" stroke="#10B981" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" points="${pts.join(' ')}" />`
+    ? `<polyline fill="none" stroke="#10B981" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" points="${pts.join(' ')}" />`
     : '';
 
-  el.innerHTML = `<svg class="w-full h-full" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${bars}${line}${dots.join('')}</svg>`;
+  el.innerHTML = `<svg class="w-full h-full max-h-28" viewBox="0 0 ${W} ${H}">${bars}${line}${dots.join('')}</svg>`;
 }
 
 function toggleCorosEdit() {
@@ -619,6 +621,7 @@ function timeAgo(ts) {
 
 function formatMemoHtml(text) {
   return escapeHtml(text)
+    .replace(/\*\*(.*?)\*\*/g, '<strong class="text-white font-semibold">$1</strong>')
     .replace(/(^|\s)(#[a-zA-Z0-9_-]+)/g, '$1<span class="px-1.5 py-0.5 rounded bg-sky-500/15 text-icecyan text-[11px] font-medium">$2</span>')
     .replace(/(^|\n)(Next:.*)/g, '$1<span class="text-emerald-400 font-medium">$2</span>');
 }
