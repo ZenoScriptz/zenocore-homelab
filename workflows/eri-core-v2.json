@@ -1,5 +1,5 @@
 {
-  "name": "Eri Core",
+  "name": "eri-core-v2",
   "nodes": [
     {
       "parameters": {
@@ -29,7 +29,7 @@
         "messages": {
           "values": [
             {
-              "content": "=You are Eri, Zeno's personal homelab assistant. Classify Zeno's input into ONE of 3 types:\n- \"reminder\": asking to be reminded/alerted after a delay (e.g. \"remind me in 20 minutes...\")\n- \"answer\": asking a question about his goals, roadmap, progress, or saved notes\n- \"idea\": any note, thought, or reflection to save\n\nReturn ONLY valid JSON with these exact keys:\n{\n  \"type\": \"idea\" or \"reminder\" or \"answer\",\n  \"title\": \"short 2-6 word title or task\",\n  \"content\": \"for ideas: lightly clean grammar, add ONE tag from [#ojt, #fitness, #idea, #homelab, #todo], and a 1-line 'Next:' tip (under 3 lines). For reminders: clean reminder text. For answers: concise 2-4 sentence reply using ONLY Zeno's saved Memos below.\",\n  \"delay_minutes\": integer minutes (default 15 for reminders without a time; 0 for ideas/answers)\n}\n\nZeno's Saved Memos:\n{{ ($('Fetch Memory').item.json.memos || []).filter(m => !(m.content || '').startsWith('#hud-health')).map(m => m.content).join('\\n---\\n') }}\n\nZeno's Input: {{ $('Webhook').item.json.body.idea }}"
+              "content": "=You are Eri, Zeno's personal homelab assistant. Classify Zeno's input into ONE of 3 types:\n- \"reminder\": asking to be reminded/alerted after a delay (e.g. \"remind me in 20 minutes...\")\n- \"answer\": asking a question about his goals, roadmap, progress, saved notes, server vitals (CPU/RAM/temp/battery/disk/uptime), or COROS health/readiness (sleep/HRV/RHR/steps/fitness)\n- \"idea\": any note, thought, or reflection to save\n\nReturn ONLY valid JSON with these exact keys:\n{\n  \"type\": \"idea\" or \"reminder\" or \"answer\",\n  \"title\": \"short 2-6 word title or task\",\n  \"content\": \"for ideas: lightly clean grammar, add ONE tag from [#ojt, #fitness, #idea, #homelab, #todo], and a 1-line 'Next:' tip (under 3 lines). For reminders: clean reminder text. For answers: crisp 1-3 sentence reply (max 45 words, natural to read or speak aloud) using ONLY Zeno's live data and saved Memos below.\",\n  \"delay_minutes\": integer minutes (default 15 for reminders without a time; 0 for ideas/answers)\n}\n\nLive Server Vitals (zenocore):\n{{ JSON.stringify($('Fetch Server Vitals').item.json) }}\n\nLatest COROS Health:\n{{ ($('Fetch Memory').item.json.memos || []).find(m => (m.content || '').startsWith('#hud-health'))?.content || 'No watch sync yet' }}\n\nZeno's Saved Memos:\n{{ ($('Fetch Memory').item.json.memos || []).filter(m => !(m.content || '').startsWith('#hud-health')).map(m => m.content).join('\\n---\\n') }}\n\nZeno's Input: {{ $('Webhook').item.json.body.idea }}"
             }
           ]
         },
@@ -40,7 +40,7 @@
       "type": "@n8n/n8n-nodes-langchain.googleGemini",
       "typeVersion": 1.2,
       "position": [
-        448,
+        672,
         0
       ],
       "id": "00fa40b4-14de-4b31-8aa3-9235a28b2a1f",
@@ -60,7 +60,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        800,
+        1024,
         0
       ],
       "id": "1ba036ed-16b4-4712-ae4c-850211017314",
@@ -74,7 +74,7 @@
       "type": "n8n-nodes-base.wait",
       "typeVersion": 1.3,
       "position": [
-        1424,
+        1648,
         -144
       ],
       "id": "e5b29002-8978-4f54-8c7b-6bab23cb0ed3",
@@ -112,7 +112,7 @@
       "type": "n8n-nodes-base.discord",
       "typeVersion": 2,
       "position": [
-        1600,
+        1824,
         -160
       ],
       "id": "15768593-9349-4bae-bd70-b5ba7f3c5d02",
@@ -134,7 +134,7 @@
       "type": "n8n-nodes-base.discord",
       "typeVersion": 2,
       "position": [
-        1568,
+        1792,
         160
       ],
       "id": "fd463108-aeba-4a26-9ab1-7612b6ac0e45",
@@ -175,7 +175,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.4,
       "position": [
-        1024,
+        1248,
         0
       ],
       "id": "29e2c7bd-e50c-43b4-9db4-8adb0156b27e",
@@ -209,7 +209,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.4,
       "position": [
-        1232,
+        1456,
         16
       ],
       "id": "4d191290-7c17-464b-b88f-4b420f042eb7",
@@ -224,7 +224,7 @@
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.5,
       "position": [
-        1232,
+        1456,
         -144
       ],
       "id": "c518732f-8145-44c3-bffb-d7cc6d2f3fff",
@@ -239,7 +239,7 @@
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.5,
       "position": [
-        1424,
+        1648,
         0
       ],
       "id": "e726c3e0-6412-474d-9672-decd7f0eb91c",
@@ -259,7 +259,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.5,
       "position": [
-        1424,
+        1648,
         160
       ],
       "id": "318f74c3-5fb8-4677-83ca-0b5aeb9d72cf",
@@ -278,11 +278,25 @@
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.5,
       "position": [
-        1728,
+        1952,
         160
       ],
       "id": "5da48dab-873f-4afc-b934-6a9b115877d1",
       "name": "Reply: Idea Saved"
+    },
+    {
+      "parameters": {
+        "url": "http://192.168.x.51:8085/data/vitals.json",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        448,
+        0
+      ],
+      "id": "82331db8-10ac-4657-b080-2d5691f95ea2",
+      "name": "Fetch Server Vitals"
     }
   ],
   "pinData": {},
@@ -335,7 +349,7 @@
       "main": [
         [
           {
-            "node": "Message a model",
+            "node": "Fetch Server Vitals",
             "type": "main",
             "index": 0
           }
@@ -420,6 +434,17 @@
       "main": [
         []
       ]
+    },
+    "Fetch Server Vitals": {
+      "main": [
+        [
+          {
+            "node": "Message a model",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     }
   },
   "active": true,
@@ -427,7 +452,7 @@
     "executionOrder": "v1",
     "binaryMode": "separate"
   },
-  "versionId": "6b42d8ce-2c77-4841-834a-9e66b683585f",
+  "versionId": "c3aa63bc-044c-4d58-8251-eb7d4ef33920",
   "meta": {
     "templateCredsSetupCompleted": true,
     "instanceId": "17e2311acf3569b69e6eb115f8df59b0c6571db8d7544e051ac33bdb045df79f"
