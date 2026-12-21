@@ -731,24 +731,34 @@ function openEriOverlay(initialText = '') {
   }
 }
 
+let eriAudio = null;
 function closeEriOverlay() {
-  if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+  if (eriAudio) { eriAudio.pause(); eriAudio = null; }
   document.getElementById('eri-overlay').classList.add('hidden');
 }
 
-function speakEriReply() {
-  if (!('speechSynthesis' in window)) return;
+async function speakEriReply() {
   const text = document.getElementById('eri-overlay-reply').textContent.trim();
   if (!text) return;
-  window.speechSynthesis.cancel();
-  const u = new SpeechSynthesisUtterance(text);
-  const voices = window.speechSynthesis.getVoices();
-  const preferred = voices.find(v => /Aria|Jenny|Zira|Samantha|Google US English/i.test(v.name) && /en/i.test(v.lang))
-    || voices.find(v => /en/i.test(v.lang));
-  if (preferred) u.voice = preferred;
-  u.rate = 0.96;
-  u.pitch = 1.02;
-  window.speechSynthesis.speak(u);
+  if (eriAudio) { eriAudio.pause(); eriAudio = null; }
+  const status = document.getElementById('eri-overlay-status');
+  const prev = status.textContent;
+  status.textContent = '🔊 Speaking...';
+  try {
+    const res = await fetch('/api/speak', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text })
+    });
+    if (!res.ok) throw new Error(res.status);
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    eriAudio = new Audio(url);
+    eriAudio.onended = () => { URL.revokeObjectURL(url); status.textContent = prev; };
+    await eriAudio.play();
+  } catch {
+    status.textContent = '⚠️ Audio failed';
+  }
 }
 
 function startEriMic() {
