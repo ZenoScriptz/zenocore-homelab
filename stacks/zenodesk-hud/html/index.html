@@ -452,7 +452,7 @@
     </div>
   </nav>
 
-  <!-- ERI FROSTED VOICE/AI OVERLAY -->
+ <!-- ERI FROSTED VOICE/AI OVERLAY -->
   <div id="eri-overlay" onclick="if(event.target===this)closeEriOverlay()" class="hidden fixed inset-0 bg-[#0B0F14]/80 backdrop-blur-md flex flex-col items-center justify-center z-50 p-6">
     <div class="relative w-32 h-32 flex items-center justify-center mb-5">
       <div id="eri-ring-outer" class="eri-ring absolute inset-0 rounded-full border-2 border-emerald-400/35 shadow-[0_0_40px_rgba(16,185,129,0.25)]"></div>
@@ -460,8 +460,12 @@
       <span class="text-3xl">✨</span>
     </div>
     <div id="eri-overlay-status" class="text-xs font-bold uppercase tracking-widest text-emerald-400 mb-3">Eri Listening</div>
-    <div id="eri-overlay-reply" class="hidden max-w-xl bento-card p-4 text-sm text-slate-100 whitespace-pre-line text-center leading-relaxed mb-4"></div>
+    <div id="eri-overlay-reply-wrap" class="hidden max-w-xl bento-card p-4 text-center mb-4 space-y-2.5">
+      <div id="eri-overlay-reply" class="text-sm text-slate-100 whitespace-pre-line leading-relaxed"></div>
+      <button type="button" onclick="speakEriReply()" class="px-3 py-1 rounded-lg bg-sky-500/15 border border-sky-500/30 text-icecyan text-xs font-semibold active:scale-95">🔊 Speak</button>
+    </div>
     <form onsubmit="submitEriOverlay(event)" class="w-full max-w-lg flex gap-2">
+      <button type="button" onclick="startEriMic()" title="Voice Input (HTTPS)" class="px-3.5 py-2.5 rounded-xl bg-sky-500/15 border border-sky-500/30 text-icecyan text-sm active:scale-95">🎙️</button>
       <input id="eri-overlay-input" type="text" placeholder="Ask Eri, save an idea, or set a reminder..." class="flex-1 bg-slate-900/90 border border-white/15 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-400" />
       <button type="submit" class="px-5 py-2.5 rounded-xl bg-emerald-500 text-slate-950 font-bold text-sm active:scale-95">Ask</button>
       <button type="button" onclick="closeEriOverlay()" class="px-4 py-2.5 rounded-xl bg-white/5 border border-white/10 text-slate-300 text-sm">Close</button>

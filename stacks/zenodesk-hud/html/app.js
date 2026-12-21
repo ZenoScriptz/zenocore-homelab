@@ -717,11 +717,11 @@ async function loadMemos() {
 
 function openEriOverlay(initialText = '') {
   const overlay = document.getElementById('eri-overlay');
-  const replyEl = document.getElementById('eri-overlay-reply');
+  const wrap = document.getElementById('eri-overlay-reply-wrap');
   const input = document.getElementById('eri-overlay-input');
-  document.getElementById('eri-overlay-status').textContent = 'Eri Listening';
+  document.getElementById('eri-overlay-status').textContent = 'Eri Ready';
   document.getElementById('eri-ring-outer').className = 'eri-ring absolute inset-0 rounded-full border-2 border-emerald-400/35 shadow-[0_0_40px_rgba(16,185,129,0.25)]';
-  replyEl.classList.add('hidden');
+  wrap.classList.add('hidden');
   overlay.classList.remove('hidden');
   if (initialText) {
     input.value = initialText;
@@ -732,18 +732,57 @@ function openEriOverlay(initialText = '') {
 }
 
 function closeEriOverlay() {
+  if ('speechSynthesis' in window) window.speechSynthesis.cancel();
   document.getElementById('eri-overlay').classList.add('hidden');
+}
+
+function speakEriReply() {
+  if (!('speechSynthesis' in window)) return;
+  const text = document.getElementById('eri-overlay-reply').textContent.trim();
+  if (!text) return;
+  window.speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  const voices = window.speechSynthesis.getVoices();
+  const preferred = voices.find(v => /Aria|Jenny|Zira|Samantha|Google US English/i.test(v.name) && /en/i.test(v.lang))
+    || voices.find(v => /en/i.test(v.lang));
+  if (preferred) u.voice = preferred;
+  u.rate = 0.96;
+  u.pitch = 1.02;
+  window.speechSynthesis.speak(u);
+}
+
+function startEriMic() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const status = document.getElementById('eri-overlay-status');
+  const ring = document.getElementById('eri-ring-outer');
+  if (!SR) {
+    status.textContent = 'Mic needs HTTPS (:8444) / Chrome';
+    return;
+  }
+  const rec = new SR();
+  rec.lang = 'en-US';
+  rec.interimResults = false;
+  status.textContent = '🎙️ Listening...';
+  ring.className = 'eri-ring-fast absolute inset-0 rounded-full border-2 border-sky-400 shadow-[0_0_50px_rgba(56,189,248,0.5)]';
+  rec.onresult = (ev) => {
+    const said = ev.results[0][0].transcript;
+    document.getElementById('eri-overlay-input').value = said;
+    askEri(said);
+  };
+  rec.onerror = () => { status.textContent = 'Mic cancelled — type or try again'; };
+  rec.start();
 }
 
 async function askEri(text) {
   const status = document.getElementById('eri-overlay-status');
   const ring = document.getElementById('eri-ring-outer');
+  const wrap = document.getElementById('eri-overlay-reply-wrap');
   const replyEl = document.getElementById('eri-overlay-reply');
   const input = document.getElementById('eri-overlay-input');
 
   status.textContent = 'Eri Thinking...';
   ring.className = 'eri-ring-fast absolute inset-0 rounded-full border-2 border-sky-400 shadow-[0_0_50px_rgba(56,189,248,0.45)]';
-  replyEl.classList.add('hidden');
+  wrap.classList.add('hidden');
 
   try {
     const res = await fetch('/api/eri', {
@@ -766,12 +805,12 @@ async function askEri(text) {
       replyEl.textContent = `${data.title || 'Note'} saved to your Second Brain & #ideas.`;
       loadMemos();
     }
-    replyEl.classList.remove('hidden');
+    wrap.classList.remove('hidden');
     input.value = '';
   } catch {
     status.textContent = '⚠️ Offline';
     replyEl.textContent = 'Could not reach Eri Core v2 (check n8n).';
-    replyEl.classList.remove('hidden');
+    wrap.classList.remove('hidden');
   }
 }
 
