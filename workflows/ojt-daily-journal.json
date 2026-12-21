@@ -1,0 +1,180 @@
+{
+  "name": "OJT Daily Journal",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "weeks",
+              "triggerAtDay": [
+                1,
+                5
+              ],
+              "triggerAtHour": 17
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        0,
+        0
+      ],
+      "id": "2ca3fbfb-e03e-40aa-ae68-c5cf62c5072a",
+      "name": "Schedule Trigger"
+    },
+    {
+      "parameters": {
+        "url": "http://192.168.x.51:5230/api/memos?pageSize=30",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        144,
+        0
+      ],
+      "id": "7b958a0b-82fa-4ceb-8889-ee6fcc1985ce",
+      "name": "Fetch Today OJT",
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "7iAfOiwejphC2Jgv",
+          "name": "Bearer Auth account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const list = $input.first().json.memos || [];\nconst today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' });\nconst notes = list.filter(m => {\n  const c = (m.content || '').trim();\n  const d = new Date(m.createTime || m.displayTime || Date.now()).toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' });\n  return d === today && /#ojt\\b/i.test(c);\n}).map(m => m.content);\n\nif (!notes.length) return []; // no #ojt notes today -> skip cleanly\nreturn [{ json: { date: today, notes: notes.join('\\n---\\n') } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        304,
+        0
+      ],
+      "id": "0d5de0ea-f50e-4985-a380-9d2608fc3dfd",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "models/gemini-3.5-flash-lite",
+          "mode": "list",
+          "cachedResultName": "Gemini 3.5 Flash Lite"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "=Turn Zeno's raw #ojt notes from {{ $json.date }} into a clean, professional 3-bullet OJT Daily Accomplishment Log for an IT student's weekly journal. Keep it concise, action-oriented, and under 80 words.\n\nRaw Notes:\n{{ $json.notes }}"
+            }
+          ]
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        464,
+        0
+      ],
+      "id": "84af997f-9c78-44c7-8519-713c895487b1",
+      "name": "Message a model",
+      "retryOnFail": true,
+      "credentials": {
+        "googlePalmApi": {
+          "id": "PzxZ2dZBR9ljLOKm",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "authentication": "webhook",
+        "content": "=📋 **OJT Daily Log ({{ $('Code in JavaScript').item.json.date }}):**\n{{ $json.content?.parts?.[0]?.text || $json.text || '' }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.discord",
+      "typeVersion": 2,
+      "position": [
+        768,
+        0
+      ],
+      "id": "40d6f5d5-af56-4e9c-ba4f-b73b1093e6b3",
+      "name": "Discord",
+      "webhookId": "47f4a208-bc22-4c24-a5c3-533bb6b0045f",
+      "credentials": {
+        "discordWebhookApi": {
+          "id": "MClPD0d009Ix2LAr",
+          "name": "Discord Webhook account 3"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Fetch Today OJT",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Today OJT": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Message a model",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Message a model": {
+      "main": [
+        [
+          {
+            "node": "Discord",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "023818dd-d3c2-40a8-9fa7-5a31333baf95",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "17e2311acf3569b69e6eb115f8df59b0c6571db8d7544e051ac33bdb045df79f"
+  },
+  "nodeGroups": [],
+  "id": "nySWey2CqDTcA8Xa",
+  "tags": []
+}

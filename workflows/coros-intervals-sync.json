@@ -73,7 +73,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.5,
       "position": [
-        448,
+        672,
         0
       ],
       "id": "1576a09f-acbd-44d3-b0d6-a783f1c7a2c4",
@@ -94,6 +94,19 @@
       "id": "4f90592c-f68f-443d-8d15-e2817ef2895a",
       "name": "On-Demand Sync",
       "webhookId": "30222de9-ca6c-442a-a88f-55bb9849f66a"
+    },
+    {
+      "parameters": {
+        "jsCode": "const d = $input.first().json;\nconst payload = JSON.stringify({\n  rhr: d.restingHR,\n  hrv: d.hrv ? Math.round(d.hrv) : null,\n  steps: d.steps,\n  sleep: d.sleepSecs ? Number((d.sleepSecs / 3600).toFixed(1)) : null,\n  fitness: d.ctl ? Math.round(d.ctl) : null\n});\n\nconst store = $getWorkflowStaticData('global');\nif (store.lastHealth === payload) return []; // identical -> stop here!\nstore.lastHealth = payload;\nreturn [{ json: d }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        0
+      ],
+      "id": "89d94efa-9112-438c-82dc-28aa23a4ca8d",
+      "name": "Skip If Unchanged"
     }
   ],
   "pinData": {},
@@ -113,7 +126,7 @@
       "main": [
         [
           {
-            "node": "Save Health to Memos",
+            "node": "Skip If Unchanged",
             "type": "main",
             "index": 0
           }
@@ -130,6 +143,17 @@
           }
         ]
       ]
+    },
+    "Skip If Unchanged": {
+      "main": [
+        [
+          {
+            "node": "Save Health to Memos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     }
   },
   "active": true,
@@ -137,7 +161,7 @@
     "executionOrder": "v1",
     "binaryMode": "separate"
   },
-  "versionId": "ccadd35e-f5e3-4497-9dc0-3563416f5877",
+  "versionId": "c7c5df19-59b5-4bbc-8b9b-9564877997f7",
   "meta": {
     "instanceId": "17e2311acf3569b69e6eb115f8df59b0c6571db8d7544e051ac33bdb045df79f"
   },

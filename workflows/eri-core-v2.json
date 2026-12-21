@@ -29,7 +29,7 @@
         "messages": {
           "values": [
             {
-              "content": "=You are Eri, Zeno's personal homelab assistant. Classify Zeno's input into ONE of 3 types:\n- \"reminder\": asking to be reminded/alerted after a delay (e.g. \"remind me in 20 minutes...\")\n- \"answer\": asking a question about his goals, roadmap, progress, saved notes, server vitals (CPU/RAM/temp/battery/disk/uptime), or COROS health/readiness (sleep/HRV/RHR/steps/fitness)\n- \"idea\": any note, thought, or reflection to save\n\nReturn ONLY valid JSON with these exact keys:\n{\n  \"type\": \"idea\" or \"reminder\" or \"answer\",\n  \"title\": \"short 2-6 word title or task\",\n  \"content\": \"for ideas: lightly clean grammar, add ONE tag from [#ojt, #fitness, #idea, #homelab, #todo], and a 1-line 'Next:' tip (under 3 lines). For reminders: clean reminder text. For answers: crisp 1-3 sentence reply (max 45 words, natural to read or speak aloud) using ONLY Zeno's live data and saved Memos below.\",\n  \"delay_minutes\": integer minutes (default 15 for reminders without a time; 0 for ideas/answers)\n}\n\nLive Server Vitals (zenocore):\n{{ JSON.stringify($('Fetch Server Vitals').item.json) }}\n\nLatest COROS Health:\n{{ ($('Fetch Memory').item.json.memos || []).find(m => (m.content || '').startsWith('#hud-health'))?.content || 'No watch sync yet' }}\n\nZeno's Saved Memos:\n{{ ($('Fetch Memory').item.json.memos || []).filter(m => !(m.content || '').startsWith('#hud-health')).map(m => m.content).join('\\n---\\n') }}\n\nZeno's Input: {{ $('Webhook').item.json.body.idea }}"
+              "content": "=You are Eri, Zeno's personal homelab assistant. Classify Zeno's input into ONE of 3 types:\n- \"reminder\": asking to be reminded/alerted after a delay (e.g. \"remind me in 20 minutes...\")\n- \"answer\": asking ANY question — about his goals, notes, server vitals, COROS health, daily API quota, general trivia, coding, or Bisaya/Tagalog word meanings & follow-up conversation\n- \"idea\": any note, thought, or reflection to save to his Second Brain\n\nReturn ONLY valid JSON with these exact keys:\n{\n  \"type\": \"idea\" or \"reminder\" or \"answer\",\n  \"title\": \"short 2-6 word title or task\",\n  \"content\": \"for ideas: lightly clean grammar, add ONE tag from [#ojt, #fitness, #idea, #homelab, #todo], and a 1-line 'Next:' tip (under 3 lines). For reminders: clean reminder text. For answers: crisp, friendly 1-3 sentence reply (max 50 words, natural to speak aloud). Use Zeno's live data/Memos for personal/server/quota questions, and your own knowledge for trivia/Bisaya/general questions.\",\n  \"delay_minutes\": integer minutes (default 15 for reminders without a time; 0 for ideas/answers)\n}\n\nDaily AI Quota: {{ $('Load Context').item.json.quota_status }}\n\nRecent Conversation (last 15m):\n{{ $('Load Context').item.json.recent_chat }}\n\nLive Server Vitals (zenocore):\n{{ JSON.stringify($('Fetch Server Vitals').item.json) }}\n\nLatest COROS Health:\n{{ ($('Fetch Memory').item.json.memos || []).find(m => (m.content || '').startsWith('#hud-health'))?.content || 'No watch sync yet' }}\n\nZeno's Saved Memos:\n{{ ($('Fetch Memory').item.json.memos || []).filter(m => !(m.content || '').startsWith('#hud-health')).map(m => m.content).join('\\n---\\n') }}\n\nZeno's Input: {{ $('Webhook').item.json.body.idea }}"
             }
           ]
         },
@@ -40,7 +40,7 @@
       "type": "@n8n/n8n-nodes-langchain.googleGemini",
       "typeVersion": 1.2,
       "position": [
-        672,
+        896,
         0
       ],
       "id": "00fa40b4-14de-4b31-8aa3-9235a28b2a1f",
@@ -55,12 +55,12 @@
     },
     {
       "parameters": {
-        "jsCode": "const raw = $input.first().json;\nconst txt = raw.content?.parts?.[0]?.text || raw.text || JSON.stringify(raw);\nconst clean = txt.replace(/```json|```/g, '').trim();\nconst parsed = JSON.parse(clean);\nconst type = ['reminder', 'answer'].includes(parsed.type) ? parsed.type : 'idea';\nreturn [{ json: {\n  type,\n  title: parsed.title || 'Note',\n  content: parsed.content || '',\n  delay_minutes: Number(parsed.delay_minutes) || 0\n}}];"
+        "jsCode": "const raw = $input.first().json;\nconst txt = raw.content?.parts?.[0]?.text || raw.text || JSON.stringify(raw);\nconst clean = txt.replace(/```json|```/g, '').trim();\nconst parsed = JSON.parse(clean);\nconst type = ['reminder', 'answer'].includes(parsed.type) ? parsed.type : 'idea';\n\n// Save to 15-minute short-term conversation memory\nconst store = $getWorkflowStaticData('global');\nstore.chatHistory = store.chatHistory || [];\nstore.chatHistory.push({ role: 'Zeno', text: $('Webhook').item.json.body.idea });\nstore.chatHistory.push({ role: 'Eri', text: parsed.content || parsed.title || '' });\nstore.chatHistory = store.chatHistory.slice(-6);\nstore.lastChatTs = Date.now();\n\nreturn [{ json: {\n  type,\n  title: parsed.title || 'Note',\n  content: parsed.content || '',\n  delay_minutes: Number(parsed.delay_minutes) || 0\n}}];"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1024,
+        1248,
         0
       ],
       "id": "1ba036ed-16b4-4712-ae4c-850211017314",
@@ -74,7 +74,7 @@
       "type": "n8n-nodes-base.wait",
       "typeVersion": 1.3,
       "position": [
-        1648,
+        1872,
         -144
       ],
       "id": "e5b29002-8978-4f54-8c7b-6bab23cb0ed3",
@@ -112,7 +112,7 @@
       "type": "n8n-nodes-base.discord",
       "typeVersion": 2,
       "position": [
-        1824,
+        2048,
         -160
       ],
       "id": "15768593-9349-4bae-bd70-b5ba7f3c5d02",
@@ -134,7 +134,7 @@
       "type": "n8n-nodes-base.discord",
       "typeVersion": 2,
       "position": [
-        1792,
+        2016,
         160
       ],
       "id": "fd463108-aeba-4a26-9ab1-7612b6ac0e45",
@@ -175,7 +175,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.4,
       "position": [
-        1248,
+        1472,
         0
       ],
       "id": "29e2c7bd-e50c-43b4-9db4-8adb0156b27e",
@@ -209,7 +209,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.4,
       "position": [
-        1456,
+        1680,
         16
       ],
       "id": "4d191290-7c17-464b-b88f-4b420f042eb7",
@@ -224,7 +224,7 @@
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.5,
       "position": [
-        1456,
+        1680,
         -144
       ],
       "id": "c518732f-8145-44c3-bffb-d7cc6d2f3fff",
@@ -239,7 +239,7 @@
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.5,
       "position": [
-        1648,
+        1872,
         0
       ],
       "id": "e726c3e0-6412-474d-9672-decd7f0eb91c",
@@ -259,7 +259,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.5,
       "position": [
-        1648,
+        1872,
         160
       ],
       "id": "318f74c3-5fb8-4677-83ca-0b5aeb9d72cf",
@@ -278,7 +278,7 @@
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.5,
       "position": [
-        1952,
+        2176,
         160
       ],
       "id": "5da48dab-873f-4afc-b934-6a9b115877d1",
@@ -297,6 +297,19 @@
       ],
       "id": "82331db8-10ac-4657-b080-2d5691f95ea2",
       "name": "Fetch Server Vitals"
+    },
+    {
+      "parameters": {
+        "jsCode": "const store = $getWorkflowStaticData('global');\nconst today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' });\n\nif (store.quotaDate !== today) {\n  store.quotaDate = today;\n  store.quotaUsed = 0;\n}\nstore.quotaUsed = (store.quotaUsed || 0) + 1;\n\n// Expire short-term chat memory after 15 mins of silence\nconst now = Date.now();\nif (!store.lastChatTs || now - store.lastChatTs > 15 * 60000) {\n  store.chatHistory = [];\n}\n\nconst recent = (store.chatHistory || []).slice(-6)\n  .map(m => `${m.role}: ${m.text}`).join('\\n') || 'None';\n\nreturn [{ json: {\n  recent_chat: recent,\n  quota_status: `${store.quotaUsed} / 500 requests used today (${Math.max(0, 500 - store.quotaUsed)} remaining)`\n}}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        672,
+        0
+      ],
+      "id": "b909235f-a280-4de7-881d-057c5b9f2a24",
+      "name": "Load Context"
     }
   ],
   "pinData": {},
@@ -439,6 +452,17 @@
       "main": [
         [
           {
+            "node": "Load Context",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load Context": {
+      "main": [
+        [
+          {
             "node": "Message a model",
             "type": "main",
             "index": 0
@@ -452,7 +476,7 @@
     "executionOrder": "v1",
     "binaryMode": "separate"
   },
-  "versionId": "c3aa63bc-044c-4d58-8251-eb7d4ef33920",
+  "versionId": "7e2124d0-687f-445e-bed5-6c3687c2040f",
   "meta": {
     "templateCredsSetupCompleted": true,
     "instanceId": "17e2311acf3569b69e6eb115f8df59b0c6571db8d7544e051ac33bdb045df79f"
