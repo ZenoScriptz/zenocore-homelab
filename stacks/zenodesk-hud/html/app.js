@@ -3,14 +3,15 @@ const CONFIG = {
   githubUser: 'ZenoScriptz',
   defaultCity: { name: 'Manila', lat: 14.5995, lon: 120.9842 },
   waterGoalL: 3.5,
-  sleepHour: 23, // 11:00 PM PHT cutoff
-  wakeHour: 6,   // 6:00 AM PHT start
+  sleepHour: 23,
+  wakeHour: 6,
   workoutGoal: 4
 };
 
 let syncedHealth = null;
 let cachedMemos = [];
 let activeBrainTag = 'all';
+let eriAudio = null;
 
 function escapeHtml(str) {
   return String(str || '').replace(/[&<>"']/g, c => ({
@@ -65,14 +66,12 @@ function updateClock() {
 
   const minsLeft = minsEnd - minsNow;
   const cdEl = document.getElementById('sleep-countdown');
-  if (minsLeft > 0) {
-    cdEl.textContent = `${Math.floor(minsLeft / 60)}h ${minsLeft % 60}m until 11:00 PM`;
-  } else {
-    cdEl.textContent = 'Wind down • Past 11:00 PM cutoff';
-  }
+  cdEl.textContent = minsLeft > 0
+    ? `${Math.floor(minsLeft / 60)}h ${minsLeft % 60}m until 11:00 PM`
+    : 'Wind down • Past 11:00 PM cutoff';
 }
 
-// ================= DAILY LOCAL STATE (PRIVACY-SAFE) =================
+// ================= DAILY LOCAL STATE =================
 function getTodayKey() {
   return new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' });
 }
@@ -354,7 +353,6 @@ async function loadVitals() {
     if (!res.ok) throw new Error(res.status);
     const v = await res.json();
 
-    // Keep 20-sample local history for CPU/RAM sparklines
     let hist = [];
     try { hist = JSON.parse(localStorage.getItem('zeno_vitals_hist')) || []; } catch {}
     hist.push({ cpu: Number(v.cpu_pct) || 0, ram: Number(v.ram_pct) || 0 });
@@ -675,7 +673,6 @@ async function loadMemos() {
     const data = await res.json();
     const list = Array.isArray(data) ? data : (data.memos || []);
 
-    // Group #hud-health entries by date for 7-day Sleep/HRV trend
     const byDate = {};
     list.forEach(m => {
       if (!(m.content || '').trim().toLowerCase().startsWith('#hud-health')) return;
@@ -715,6 +712,25 @@ async function loadMemos() {
   }
 }
 
+function isAutoSpeak() {
+  return localStorage.getItem('zeno_eri_autospeak') === '1';
+}
+
+function renderAutoSpeakBtn() {
+  const btn = document.getElementById('eri-autospeak-btn');
+  if (!btn) return;
+  const on = isAutoSpeak();
+  btn.textContent = `Auto-Speak: ${on ? 'ON' : 'OFF'}`;
+  btn.className = on
+    ? 'px-3 py-1 rounded-lg bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 text-xs font-semibold active:scale-95'
+    : 'px-3 py-1 rounded-lg bg-white/5 border border-white/10 text-slate-300 text-xs font-semibold active:scale-95';
+}
+
+function toggleAutoSpeak() {
+  localStorage.setItem('zeno_eri_autospeak', isAutoSpeak() ? '0' : '1');
+  renderAutoSpeakBtn();
+}
+
 function openEriOverlay(initialText = '') {
   const overlay = document.getElementById('eri-overlay');
   const wrap = document.getElementById('eri-overlay-reply-wrap');
@@ -722,6 +738,7 @@ function openEriOverlay(initialText = '') {
   document.getElementById('eri-overlay-status').textContent = 'Eri Ready';
   document.getElementById('eri-ring-outer').className = 'eri-ring absolute inset-0 rounded-full border-2 border-emerald-400/35 shadow-[0_0_40px_rgba(16,185,129,0.25)]';
   wrap.classList.add('hidden');
+  renderAutoSpeakBtn();
   overlay.classList.remove('hidden');
   if (initialText) {
     input.value = initialText;
@@ -731,7 +748,6 @@ function openEriOverlay(initialText = '') {
   }
 }
 
-let eriAudio = null;
 function closeEriOverlay() {
   if (eriAudio) { eriAudio.pause(); eriAudio = null; }
   document.getElementById('eri-overlay').classList.add('hidden');
@@ -816,6 +832,7 @@ async function askEri(text) {
       loadMemos();
     }
     wrap.classList.remove('hidden');
+    if (data.type === 'answer' && isAutoSpeak()) speakEriReply();
     input.value = '';
   } catch {
     status.textContent = '⚠️ Offline';
