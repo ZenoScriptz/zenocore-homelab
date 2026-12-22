@@ -3,7 +3,7 @@
 **Maintainer:** Zeno  
 **Node Hostname:** `zenocore.home.arpa`  
 **Hypervisor:** Proxmox VE `9.x` (Debian Linux base)  
-**Current Milestone:** Phase 4 Software Complete — `ZenoDesk HUD v2.6`, `Eri Core v2`, `Piper TTS`, & `Home Assistant`
+**Current Milestone:** Phase 4A Complete — `ZenoDesk HUD v3.2`, `Eri Core v2` (RAG + Memory), Offline `Piper` Room Speaker (`TS13`), & `Home Assistant`
 
 ---
 
@@ -40,14 +40,11 @@
 | **`hud-vitals.sh`** | Proxmox Host (`cron`, 1m) | Writes `/run/` host telemetry & pushes `vitals.json` via `pct push` | Active |
 | **Weekly Backups (`vzdump`)** | Proxmox Host (`sun 03:00`) | Live LVM-thin `zstd` snapshots to `storage-1tb` (4W/2M prune) | Active |
 | **`docker-core` (CT `100`)** | Ubuntu `24.04` LXC (`192.168.x.51/24`) | Unprivileged, `nesting=1`, `onboot=1`, Docker Engine | Active |
-| **Uptime Kuma `v2`** | `stacks/phase1` (`:3001` / HTTPS `:8446`) | Monitoring, `homelab` Status Page API + Discord webhooks | Active |
-| **n8n** | `stacks/phase1` (`:5678` / HTTPS `:8443`) | `Eri Core v2` (RAG + 3-way router), Weekly Consolidation, Morning Briefing, Wellness Sync | Active |
-| **Memos `26.x`** | `stacks/second-brain` (`:5230` / HTTPS `:8445`) | Personal Second Brain (`SQLite` + `/api/memos` REST API) | Active |
-| **ZenoDesk HUD `v2.6`** | `stacks/zenodesk-hud` (`:8085` / HTTPS `:8444`) | Custom 4-page Bento HUD (SVG gauges, sparklines, Pomodoro, `Ask Eri` frosted overlay, GitHub heatmap) | Active |
-| **Piper TTS** | `stacks/voice` (`:10200`) | 100% local offline neural TTS (`Wyoming` protocol) | Active |
-| **Home Assistant** | `stacks/smarthome` (`:8123`, host net) | Smart room hub integrated with local Piper TTS | Active |
-| **Tailscale** | LXC (`c 10:200` `/dev/net/tun`) | WireGuard Mesh VPN, `/32` subnet router & decoupled `Tailscale Serve` HTTPS | Active |
-| **Glance** | `stacks/dashboard` | Retired after `ZenoDesk HUD` launch (kept in repo for Phase 2 history) | Retired |
+| **Uptime Kuma `v2`** | `stacks/phase1` (`:3001` / HTTPS `:8446`) | 7-service monitoring, `homelab` Status Page API + Discord webhooks | Active |
+| **n8n** | `stacks/phase1` (`:5678` / HTTPS `:8443`) | `Eri Core v2` (RAG + 3-turn memory + quota), Weekly Consolidation, Morning Briefing, OJT Journal, Wellness Sync | Active |
+| **ZenoDesk HUD `v3.2`** | `stacks/zenodesk-hud` (`:8085` / HTTPS `:8444`) | 4-page Bento HUD (SVG gauges, sparklines, Sleep/HRV chart, Pomodoro, frosted `Ask Eri` + `📢 Room` TTS) | Active |
+| **Piper TTS + WAV Bridge** | `stacks/voice` (`:10200` / `:5050`) | Offline `Wyoming` neural TTS + pure-Python HTTP WAV bridge | Active |
+| **Room Speaker (`TS13`)** | Proxmox Host (`bluealsa` + `systemd :5055`) | Headless Bluetooth audio service w/ auto-reconnect & 40% volume lock | Active |
 
 ---
 
@@ -168,7 +165,7 @@ ZenoDesk HUD v2.6: 4-page Bento HUD (SVG gauges, ping sparklines, Pomodoro timer
 
 Automated 7:00 AM Daily Morning Briefing & Sunday 10:00 PM Eri Weekly Consolidation (#memory-core).
 
-Phase 4A (Software Base — ₱0): Local offline Piper TTS (Wyoming :10200) + Home Assistant (:8123).
+- [x] **Phase 4A (Software + Existing Hardware — ₱0):** Local offline **Piper TTS** + Python WAV bridge, **Home Assistant** (`:8123` + iOS Companion Geofence), and headless **Bluetooth Room Speaker (`TS13`)** via `bluealsa` + `systemd`.
 
 Phase 4B (Future Hardware): USB Desk Mic + Speaker (openWakeWord hands-free "Hey Eri") & budget smart bulbs/plugs.
 
