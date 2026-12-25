@@ -1,0 +1,13 @@
+services:
+  stirling-pdf:
+    image: frooodle/s-pdf:latest
+    container_name: stirling-pdf
+    restart: unless-stopped
+    ports:
+      - "8087:8080"
+    volumes:
+      - ./trainingData:/usr/share/tessdata
+      - ./extraConfigs:/configs
+    environment:
+      - DOCKER_ENABLE_SECURITY=false
+      - LANGS=en_US

@@ -1,0 +1,13 @@
+services:
+  adguardhome:
+    image: adguard/adguardhome:latest
+    container_name: adguardhome
+    restart: unless-stopped
+    ports:
+      - "${ADGUARD_BIND_IP}:53:53/tcp"
+      - "${ADGUARD_BIND_IP}:53:53/udp"
+      - "3000:3000/tcp"
+      - "8086:80/tcp"
+    volumes:
+      - ./work:/opt/adguardhome/work
+      - ./conf:/opt/adguardhome/conf

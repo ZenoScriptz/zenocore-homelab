@@ -2,3 +2,8 @@
 *.key
 *.pem
 stacks/zenodesk-hud/data/
+stacks/adguard/work/
+stacks/adguard/conf/
+stacks/stirling-pdf/trainingData/
+stacks/stirling-pdf/extraConfigs/
+stacks/dashboard/config/glance.yml
